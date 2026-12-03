@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clock Timegrapher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
+<style>
+/* VOICE: a clockmaker's bench instrument; calm, large, unhurried.
+   IDEA: the Soviet clock-checking instrument (PPCh) — a panel with a paper tape and an oscilloscope screen.
+   PICTURE: a huge daily-rate figure with a scale, then the live screen and the paper tape of beats.
+   COLOUR and TYPE: white dial enamel, blued steel leads, brass for "tock", red for signals; Golos Text (Latin + Cyrillic), tabular figures.
+   LAYOUT: full-width header band; on phones one column: controls, readout, advice, screen, tape, target, log. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1216);--ink:light-dark(#15171b,#e8ebf0);--mut:light-dark(#5a626d,#9aa3ae);
+--line:light-dark(#e2e5ea,#262c35);--panel:light-dark(#f3f5f8,#161b22);--steel:light-dark(#1f45a6,#86a8ff);
+--steelbg:light-dark(#1f45a6,#14244d);--brass:light-dark(#9b7419,#dcb85e);--red:light-dark(#c42f29,#ff7f74);--scr:#0b1730}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;text-wrap:balance;margin:0}h2{font-size:22px;font-weight:700}
+.num{font-variant-numeric:tabular-nums}.mut{color:var(--mut)}.small{font-size:14px}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--steel);outline-offset:2px}
+input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 max(4vw,14px)}
+.card{background:var(--panel);border-radius:16px;padding:18px;container-type:inline-size}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{background:var(--steelbg);color:#fff;padding:18px 0 18px}
+.thead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.top h1{font-size:clamp(30px,6vw,44px);font-weight:700;letter-spacing:-.01em}
+.top p{margin:6px 0 0;color:#dbe4ff;font-size:16px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.seg{display:inline-flex;background:rgba(255,255,255,.12);border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;color:#fff;min-height:40px}
+.seg button[aria-pressed=true]{background:#fff;color:#1f45a6;font-weight:700}
+.lang button{min-height:36px;padding:0 10px;font-size:15px;min-width:44px}
+.go{background:#fff;color:#1f45a6;border:0;font-weight:700;padding:0 22px;font-size:18px}
+.go.on{background:#ffd9d6;color:#9d1c17}
+.filebtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+#status{margin:12px 0 0;font-size:15px;color:#dbe4ff;min-height:1.5em}
+</style>
+<header class="top"><div class="wrap">
+  <div class="thead">
+    <h1 data-i="title">Timegrapher</h1>
+    <div class="seg lang" role="group" aria-label="Language / Язык / Limba">
+      <button data-lang="en" aria-label="English" aria-pressed="true">EN</button><button data-lang="ru" aria-label="Русский" aria-pressed="false">RU</button><button data-lang="ro" aria-label="Română" aria-pressed="false">RO</button>
+    </div>
+  </div>
+  <p data-i="sub">Check and adjust the rate of mechanical clocks — balance-wheel and pendulum</p>
+  <div class="ctl">
+    <div class="seg" role="group" data-ia="typeGroup" aria-label="Clock type">
+      <button id="tBal" aria-pressed="true" data-i="bal">Balance wheel</button><button id="tPen" aria-pressed="false" data-i="pen">Pendulum</button>
+    </div>
+    <button id="go" class="go">Listen</button>
+    <button id="openf" class="filebtn" data-i="openRec">Open recording</button>
+    <input id="file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.3gp,.amr" hidden>
+  </div>
+  <p id="status" aria-live="polite"></p>
+</div></header>
+
+<style>
+.mic{margin-top:16px;border-left:4px solid var(--red);background:var(--panel);padding:14px 16px;border-radius:12px}
+.mic b{display:block;margin-bottom:4px}
+.main{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);padding:18px 0 8px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#bigv{font-size:clamp(36px,15cqi,76px);font-weight:700;line-height:1;letter-spacing:-.02em;white-space:nowrap}
+#bigu{font-size:20px;color:var(--mut)}
+#bigl{font-size:20px;font-weight:700;margin-top:6px}
+.ok{color:var(--steel)}.warn{color:var(--brass)}.bad{color:var(--red)}
+.gauge{position:relative;height:34px;margin:18px 0 4px;border-radius:8px;background:linear-gradient(90deg,var(--line),transparent 50%,var(--line))}
+.gauge .tz{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--steel) 22%,transparent);border-radius:6px}
+.gauge .c{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--mut)}
+.gauge .m{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;border-radius:3px;background:var(--red);transition:left .3s}
+.gl{position:relative;height:20px;font-size:13px;color:var(--mut)}.gl span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.st{background:var(--bg);border-radius:12px;padding:10px 12px}
+.st .k{font-size:14px;color:var(--mut)}.st .v{font-size:clamp(18px,5.4cqi,22px);font-weight:700}
+.lamps{display:flex;gap:10px;margin-top:14px;align-items:center;font-size:15px;color:var(--mut)}
+.lamp{width:16px;height:16px;border-radius:50%;background:var(--line);transition:background .06s}
+.lamp.a.on{background:var(--steel)}.lamp.b.on{background:var(--brass)}
+.adv{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--bg);border-left:4px solid var(--steel)}
+.adv.aw{border-color:var(--brass)}.adv.ab{border-color:var(--red)}
+.adv p{margin:0 0 6px}.adv p:last-child{margin:0}
+</style>
+<main class="wrap">
+  <div id="mic" class="mic" hidden>
+    <b data-i="micTitle">Microphone not available on this page</b>
+    <span id="micwhy"></span>
+    <span data-i="micHow"></span>
+  </div>
+  <div class="main">
+    <section class="card" aria-labelledby="hRead">
+      <h2 id="hRead" data-i="hRead">Daily rate</h2>
+      <div class="big"><span id="bigv" class="num">—</span><span id="bigu"></span></div>
+      <div id="bigl" class="mut"></div>
+      <div class="gauge" aria-hidden="true"><div class="tz" id="tz"></div><div class="c"></div><div class="m" id="gm" style="left:50%"></div></div>
+      <div class="gl" aria-hidden="true"><span style="left:0%;transform:none" data-i="g10m">−10 min</span><span style="left:23.3%">−1</span><span style="left:50%">0</span><span style="left:76.7%">+1</span><span style="left:100%;transform:translateX(-100%)" data-i="g10p">+10 min</span></div>
+      <div class="stats">
+        <div class="st"><div class="k" data-i="kBph">Rate, beats/h</div><div class="v num" id="sBph">—</div></div>
+        <div class="st"><div class="k" data-i="kPer">Beat period</div><div class="v num" id="sPer">—</div></div>
+        <div class="st"><div class="k" data-i="kBe">Tick‑tock (beat error)</div><div class="v num" id="sBe">—</div></div>
+        <div class="st"><div class="k" data-i="kJit">Beat scatter</div><div class="v num" id="sJit">—</div></div>
+        <div class="st"><div class="k" data-i="kSeg">Stability (10‑s segments)</div><div class="v num" id="sSeg">—</div></div>
+        <div class="st"><div class="k" data-i="kCnt">Beats accepted</div><div class="v num" id="sCnt">—</div></div>
+      </div>
+      <div class="lamps"><span class="lamp a" id="la"></span><span data-i="tick">tick</span><span class="lamp b" id="lb"></span><span data-i="tock">tock</span><span id="lpm" class="num" style="margin-left:auto"></span></div>
+      <div class="adv" id="adv"></div>
+    </section>
+
+<style>
+.scr{background:var(--scr);border-radius:16px;padding:14px;color:#dfe8ff}
+.scr h2{color:#fff}
+.shead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.seg2{display:inline-flex;background:rgba(255,255,255,.1);border-radius:10px;padding:3px}
+.seg2 button{border:0;background:transparent;color:#dfe8ff;min-height:38px;padding:0 12px}
+.seg2 button[aria-pressed=true]{background:#dfe8ff;color:#0b1730;font-weight:700}
+.fig{position:relative;height:220px;margin-top:10px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.snr{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px}
+.bar{flex:1;height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.bar i{display:block;height:100%;width:0;background:#a9c8ff;transition:width .3s}
+.legend{font-size:14px;color:#aab9da;margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 6px 0 10px}
+.tape{margin-top:18px}
+.tape .fig{height:230px;background:var(--bg);border-radius:12px}
+</style>
+    <section aria-labelledby="hScope">
+      <div class="scr">
+        <div class="shead"><h2 id="hScope" data-i="hScope">Oscilloscope</h2>
+          <div class="seg2" role="group" data-ia="viewGroup" aria-label="View"><button id="vRoll" aria-pressed="true" data-i="vRoll">Stream</button><button id="vZoom" aria-pressed="false" data-i="vZoom">Beat close-up</button></div>
+        </div>
+        <div class="fig"><canvas id="scope"></canvas></div>
+        <div class="snr"><span data-i="snr">Signal/noise</span><div class="bar"><i id="snrb"></i></div><b id="snrv" class="num">—</b></div>
+        <div class="legend" id="leg"><i style="background:#a9c8ff"></i><span data-i="lgSig">signal</span><i style="background:#ffd27a"></i><span data-i="lgEnv">envelope</span><i style="background:#ff8a80"></i><span data-i="lgThr">trigger threshold</span></div>
+        <p class="small" style="margin:8px 0 0;color:#aab9da" data-i="scopeHint"></p>
+      </div>
+      <div class="card tape">
+        <h2 data-i="hTape">Beat tape</h2>
+        <p class="small mut" style="margin:4px 0 0" data-i="tapeHint"></p>
+        <div class="fig"><canvas id="tape"></canvas></div>
+        <div class="small mut" style="margin-top:6px"><span style="color:var(--steel)">●</span> <span data-i="tick">tick</span> &nbsp; <span style="color:var(--brass)">●</span> <span data-i="tock">tock</span> &nbsp; ○ <span data-i="discarded">discarded</span></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<style>
+.lower{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);padding-top:10px;padding-bottom:30px}
+@media(min-width:900px){.lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+.row label input,.row label select{color:var(--ink);width:9em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chips button{min-height:40px;padding:0 12px;background:var(--bg)}
+.chips button.sel{border-color:var(--steel);color:var(--steel);font-weight:700}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:500;min-height:36px;display:flex;align-items:center}
+.res{margin-top:10px;font-weight:700}
+.pri{background:var(--steel);color:#fff;border-color:transparent;font-weight:700}
+.gear{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.gear input{width:100%}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap}
+textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,Menlo,monospace;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.help ol{padding-left:1.3em;margin:10px 0}.help li{margin-bottom:6px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section class="wrap lower">
+  <div class="card" aria-labelledby="hTgt">
+    <h2 id="hTgt" data-i="hTgt">Target rate</h2>
+    <p class="small mut" style="margin:6px 0 0" data-i="tgtHint"></p>
+    <div class="row">
+      <label><span data-i="tgtLabel">Beats/h (vibrations per hour)</span><input id="tgt" type="number" inputmode="decimal" min="300" max="60000" step="any" data-ip="tgtPh"></label>
+      <button id="tgtClr" data-i="reset">Reset</button>
+    </div>
+    <div class="chips" id="presets"></div>
+    <div id="suggest" class="small" style="margin-top:10px"></div>
+    <details>
+      <summary data-i="gearSum">Calculate from gear teeth</summary>
+      <p class="small mut" style="margin:6px 0 0" data-i="gearHint"></p>
+      <div class="gear">
+        <span></span><b class="small" data-i="gWheel">Wheel, teeth</b><b class="small" data-i="gPinion">Pinion, leaves</b>
+        <span data-i="gCenter">Center</span><input id="gC" type="number" inputmode="numeric" value="64"><span class="mut small">—</span>
+        <span data-i="gThird">Third</span><input id="g3" type="number" inputmode="numeric" value="60"><input id="p3" type="number" inputmode="numeric" value="8">
+        <span><label><input id="has4" type="checkbox" checked style="min-height:auto;width:auto"> <span data-i="gFourth">Fourth</span></label></span><input id="g4" type="number" inputmode="numeric" value="50"><input id="p4" type="number" inputmode="numeric" value="8">
+        <span data-i="gEscape">Escape wheel</span><input id="gE" type="number" inputmode="numeric" value="15"><input id="pE" type="number" inputmode="numeric" value="6">
+      </div>
+      <p class="small mut" style="margin:8px 0 0" data-i="gearNote"></p>
+      <div class="res num" id="gRes"></div>
+      <button id="gApply" class="pri" style="margin-top:8px" data-i="setTarget">Set as target</button>
+    </details>
+    <details>
+      <summary data-i="obsSum">Calculate from daily drift</summary>
+      <p class="small mut" style="margin:6px 0 0" data-i="obsHint"></p>
+      <div class="row">
+        <label><span data-i="oHl">Over how many hours</span><input id="oH" type="number" inputmode="decimal" value="24"></label>
+        <label><span data-i="oMl">Drifted by, min</span><input id="oM" type="number" inputmode="decimal" value="0"></label>
+        <label><span data-i="oSl">and sec</span><input id="oS" type="number" inputmode="decimal" value="0"></label>
+        <label><span data-i="oDl">Direction</span><select id="oD"><option value="-1" data-i="oLost">lost</option><option value="1" data-i="oGained">gained</option></select></label>
+      </div>
+      <div class="res num" id="oRes"></div>
+      <button id="oApply" class="pri" style="margin-top:8px" data-i="setTarget">Set as target</button>
+    </details>
+  </div>
+
+  <div class="card" aria-labelledby="hJ">
+    <h2 id="hJ" data-i="hJ">Clock log</h2>
+    <div class="row">
+      <label><span data-i="clkL">Clock</span><select id="clk" style="width:14em"></select></label>
+      <button id="clkNew" data-i="clkNew">New clock</button>
+      <button id="clkDel">Delete</button>
+    </div>
+    <div class="row" id="newRow" hidden>
+      <label><span data-i="nameL">Name</span><input id="clkName" data-ip="namePh" style="width:16em"></label>
+      <button id="clkSave" class="pri" data-i="add">Add</button>
+    </div>
+    <div class="row">
+      <label><span data-i="noteL">Note for this measurement</span><input id="note" data-ip="notePh" style="width:16em"></label>
+      <button id="rec" class="pri" data-i="rec">Save measurement</button>
+    </div>
+    <div id="recMsg" class="small" style="margin-top:8px"></div>
+    <table class="stack"><thead><tr><th data-i="thDate">Date</th><th class="r" data-i="thBph">Beats/h</th><th class="r" data-i="thDev">Rate, s/day</th><th class="r" data-i="thBe">Tick‑tock</th><th data-i="thNote">Note</th><th></th></tr></thead><tbody id="jb"></tbody></table>
+    <p id="jEmpty" class="small mut" data-i="jEmpty"></p>
+    <details>
+      <summary data-i="bkSum">Log backup</summary>
+      <p class="small mut" style="margin:6px 0 8px" data-i="bkHint"></p>
+      <textarea id="jx" spellcheck="false"></textarea>
+      <div class="row"><button id="jCopy" data-i="copy">Copy</button><button id="jLoad" data-i="load">Load</button><span id="jMsg" class="small"></span></div>
+    </details>
+  </div>
+
+  <div class="card" aria-labelledby="hSet">
+    <h2 id="hSet" data-i="hSet">Settings</h2>
+    <div class="row">
+      <label><span data-i="winL">Averaging window</span><select id="win"><option value="10">10 s</option><option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="120">120 s</option></select></label>
+      <label><span data-i="sensL">Sensitivity</span><input id="sens" type="range" min="0.5" max="2.5" step="0.1" style="width:9em;min-height:44px"></label>
+      <label><span data-i="hpL">Filter</span><select id="hp"><option value="0" data-i="auto">auto</option><option value="300">300</option><option value="600">600</option><option value="1000">1000</option><option value="2000">2000</option></select></label>
+    </div>
+    <div class="row">
+      <label><span data-i="tolBL">Tolerance, s/day (balance)</span><input id="tolB" type="number" inputmode="decimal"></label>
+      <label><span data-i="tolPL">Tolerance, s/day (pendulum)</span><input id="tolP" type="number" inputmode="decimal"></label>
+      <label><span data-i="pitchL">Pendulum nut thread pitch, mm</span><input id="pitch" type="number" inputmode="decimal" step="0.05" data-ip="pitchPh"></label>
+    </div>
+    <div class="row">
+      <label><span data-i="ppmL">Phone clock correction, ppm</span><input id="ppm" type="number" inputmode="decimal" step="0.1"></label>
+      <button id="cal" data-i="cal">Calibrate with a quartz clock</button>
+    </div>
+    <p class="small mut" style="margin:8px 0 0" id="calMsg"></p>
+  </div>
+
+  <div class="card help" aria-labelledby="hHelp">
+    <h2 id="hHelp" data-i="hHelp">How to use</h2>
+    <ol><li data-ih="h1"></li><li data-ih="h2"></li><li data-ih="h3"></li><li data-ih="h4"></li><li data-ih="h5"></li><li data-ih="h6"></li></ol>
+    <p class="small mut" data-i="helpNote"></p>
+  </div>
+</section>
+
+<script>
+// Timegrapher engine: tick detection + rate / beat-error analysis.
+// Pure JS, works in browser and Node.
+const TG = (() => {
+  function hpCoef(fs, f0) {
+    const w = 2 * Math.PI * f0 / fs, cs = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+    return { b0: (1 + cs) / 2 / a0, b1: -(1 + cs) / a0, b2: (1 + cs) / 2 / a0, a1: -2 * cs / a0, a2: (1 - al) / a0 };
+  }
+
+  // solve 3x3 normal equations for t = a + P*n + c*par
+  function fit3(ns, ts, use) {
+    let S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], R = [0, 0, 0], m = 0;
+    const n0 = ns[0], t0 = ts[0];
+    for (let i = 0; i < ns.length; i++) {
+      if (use && !use[i]) continue;
+      const x = [1, ns[i] - n0, ns[i] & 1], y = ts[i] - t0;
+      for (let r = 0; r < 3; r++) { R[r] += x[r] * y; for (let c = 0; c < 3; c++) S[r][c] += x[r] * x[c]; }
+      m++;
+    }
+    if (m < 6) return null;
+    if (S[2][2] < 0.5 || S[2][2] > m - 0.5) { // one parity only: fit t = a + P*n
+      const det = S[0][0] * S[1][1] - S[0][1] * S[0][1];
+      if (Math.abs(det) < 1e-12) return null;
+      const a = (R[0] * S[1][1] - S[0][1] * R[1]) / det, P = (S[0][0] * R[1] - S[0][1] * R[0]) / det;
+      return { a: a + t0, P, c: 0, n0, m, oneParity: true };
+    }
+    // Gaussian elimination
+    const A = S.map((row, i) => [...row, R[i]]);
+    for (let i = 0; i < 3; i++) {
+      let p = i; for (let k = i + 1; k < 3; k++) if (Math.abs(A[k][i]) > Math.abs(A[p][i])) p = k;
+      [A[i], A[p]] = [A[p], A[i]];
+      if (Math.abs(A[i][i]) < 1e-12) return null;
+      for (let k = i + 1; k < 3; k++) { const f = A[k][i] / A[i][i]; for (let c = i; c < 4; c++) A[k][c] -= f * A[i][c]; }
+    }
+    const x = [0, 0, 0];
+    for (let i = 2; i >= 0; i--) { let s = A[i][3]; for (let c = i + 1; c < 3; c++) s -= A[i][c] * x[c]; x[i] = s / A[i][i]; }
+    return { a: x[0] + t0, P: x[1], c: x[2], n0, m };
+  }
+
+  class Engine {
+    constructor(fs, opt = {}) { this.fs = fs; this.opt = {}; this.setOptions(opt); this.reset(); }
+
+    setOptions(o) {
+      Object.assign(this.opt, o);
+      const op = this.opt;
+      op.type = op.type || 'balance';
+      op.sens = op.sens || 1;
+      const hp = op.hp || (op.type === 'balance' ? 1000 : 400);
+      this.co = hpCoef(this.fs, hp);
+      this.lpA = 1 - Math.exp(-1 / (0.0004 * this.fs));
+      this.capW0 = op.capW || (op.type === 'balance' ? 0.012 : 0.03);
+      this.capFrac = op.capFrac || 0.18;
+      this.refr0 = op.type === 'balance' ? 0.06 : 0.2;
+      this.lagMin = 0.08; this.lagMax = 3.0; this.acSec = 14;
+    }
+
+    reset() {
+      this.i = 0; this.s = 0;
+      this.z = [0, 0, 0, 0, 0, 0, 0, 0]; // two cascaded biquads
+      this.D = Math.max(1, Math.round(this.fs / 500)); this.dfs = this.fs / this.D;
+      this.dCap = Math.round(16 * this.dfs); this.dBuf = new Float32Array(this.dCap); this.dN = 0;
+      this.dAcc = 0; this.dCnt = 0;
+      this.floor = 0; this.peakAvg = 0; this.hold = 0; this.thr = 0; this.level = 0;
+      this.cap = false; this.capEnd = 0; this.capMax = 0; this.capIdx = 0; this.lastStart = -1e12; this.lastTick = -1e12; this.thrLow = 0;
+      this.ticks = []; // {t, amp, idx}
+      this.rLen = Math.round(6.5 * this.fs); this.ring = new Float32Array(this.rLen);
+      this.Pac = null; this.acConf = 0; this.Pfit = null; this.lastAc = 0;
+      this.onTick = null;
+    }
+
+    get time() { return this.i / this.fs; }
+
+    process(buf) {
+      const co = this.co, z = this.z, lpA = this.lpA, D = this.D;
+      let s = this.s, i = this.i;
+      const Pk = this.Pfit || this.Pac;
+      const refr = Math.round((Pk ? 0.6 * Pk : this.refr0) * this.fs);
+      const capW = Math.round((Pk ? Math.min(0.05, Math.max(this.capW0, this.capFrac * Pk)) : this.capW0) * this.fs);
+      const frac = Math.min(0.8, Math.max(0.08, 0.35 / this.opt.sens));
+      const decay = 1 / (3 * this.fs / D);
+      const g0 = Pk ? Math.round(0.82 * Pk * this.fs) : 0, g1 = Pk ? Math.round(1.18 * Pk * this.fs) : 0;
+      let thr = this.thr;
+      let thrLow = this.thrLow || thr;
+      for (let k = 0; k < buf.length; k++, i++) {
+        // 4th-order high-pass (2 biquads, direct form I)
+        const x = buf[k];
+        let y = co.b0 * x + co.b1 * z[0] + co.b2 * z[1] - co.a1 * z[2] - co.a2 * z[3];
+        z[1] = z[0]; z[0] = x; z[3] = z[2]; z[2] = y;
+        const y2 = co.b0 * y + co.b1 * z[4] + co.b2 * z[5] - co.a1 * z[6] - co.a2 * z[7];
+        z[5] = z[4]; z[4] = y; z[7] = z[6]; z[6] = y2;
+        s += lpA * (Math.abs(y2) - s);
+        this.ring[i % this.rLen] = y2;
+        // decimated envelope, floor & threshold
+        this.dAcc += s;
+        if (++this.dCnt === D) {
+          const e = this.dAcc / D; this.dAcc = 0; this.dCnt = 0;
+          this.dBuf[this.dN % this.dCap] = e; this.dN++;
+          if (this.dN < 25) this.floor = this.floor ? Math.min(this.floor, e) || e : e;
+          else this.floor += (e - this.floor) * (e < this.floor ? 0.04 : 0.0008);
+          if (this.floor < 1e-7) this.floor = 1e-7;
+          this.level += (e - this.level) * 0.02;
+          if (e > this.hold) this.hold = e; else this.hold -= (this.hold - this.floor) * decay;
+          thr = Math.max(this.floor * 1.8, this.floor + frac * (this.hold - this.floor));
+          this.thr = thr;
+          thrLow = Math.min(thr, Math.max(this.floor * 3, this.floor + 0.12 * (this.hold - this.floor) / this.opt.sens));
+          this.thrLow = thrLow;
+        }
+        if (this.dN < 150) continue; // settle ~0.3 s
+        // tick capture
+        if (this.cap) {
+          if (s > this.capMax) { this.capMax = s; this.capIdx = i; }
+          if (i >= this.capEnd) {
+            this.cap = false;
+            const t = this.capIdx / this.fs, amp = this.capMax;
+            this.ticks.push({ t, amp, idx: this.capIdx }); this.lastTick = this.capIdx;
+            if (this.ticks.length > 4000) this.ticks.splice(0, 1000);
+            this.peakAvg = this.peakAvg ? this.peakAvg * 0.85 + amp * 0.15 : amp;
+            if (this.onTick) this.onTick(t, amp);
+          }
+        } else if (i - this.lastStart > refr && (s > thr || (g1 && s > thrLow && i - this.lastTick > g0 && i - this.lastTick < g1))) {
+          this.cap = true; this.capEnd = i + capW; this.capMax = s; this.capIdx = i; this.lastStart = i;
+        }
+      }
+      this.s = s; this.i = i;
+      if (this.time - this.lastAc > (this.Pac ? 4 : 1) && this.dN > this.dfs * 3) { this.lastAc = this.time; this.estimatePeriod(); }
+    }
+
+    estimatePeriod() {
+      const N = Math.min(this.dN, Math.round(this.acSec * this.dfs), this.dCap);
+      const x = new Float32Array(N); let mean = 0;
+      for (let k = 0; k < N; k++) { const v = this.dBuf[(this.dN - N + k) % this.dCap]; x[k] = v; mean += v; }
+      mean /= N; for (let k = 0; k < N; k++) x[k] -= mean;
+      const L0 = Math.round(this.lagMin * this.dfs), L1 = Math.min(Math.round(this.lagMax * this.dfs), Math.floor(N / 2));
+      if (L1 <= L0 + 2) return;
+      let r0 = 0; for (let k = 0; k < N; k++) r0 += x[k] * x[k];
+      if (r0 <= 0) return;
+      const r = new Float32Array(L1 + 2);
+      for (let L = L0 - 1; L <= L1 + 1; L++) {
+        let acc = 0; for (let k = 0; k + L < N; k++) acc += x[k] * x[k + L];
+        r[L] = acc / r0 * N / (N - L);
+      }
+      // smallest strong peak = repeat period of the tick pattern (often tick+tock)
+      let rmax = 0; for (let L = L0; L <= L1; L++) rmax = Math.max(rmax, r[L]);
+      this.acConf = rmax;
+      if (rmax < 0.08) return;
+      let q = -1;
+      for (let L = L0; L <= L1; L++) if (r[L] >= 0.8 * rmax && r[L] >= r[L - 1] && r[L] >= r[L + 1]) { q = L; break; }
+      if (q < 0) return;
+      const y0 = r[q - 1], y1 = r[q], y2 = r[q + 1], den = y0 - 2 * y1 + y2;
+      let Q = den < 0 ? q + 0.5 * (y0 - y2) / den : q;
+      // fold the envelope at Q; a second beat half-way (even a quiet one) means the beat period is Q/2
+      const M = Math.min(N, Math.round(8 * this.dfs)), nb = 64;
+      for (let guard = 0; guard < 3 && Q / 2 >= L0; guard++) {
+        const fold = new Float64Array(nb), cnt = new Uint32Array(nb);
+        for (let k = N - M; k < N; k++) { const b = Math.floor(((k / Q) % 1) * nb); fold[b] += x[k] + mean; cnt[b]++; }
+        for (let b = 0; b < nb; b++) fold[b] /= cnt[b] || 1;
+        let b0 = 0; for (let b = 1; b < nb; b++) if (fold[b] > fold[b0]) b0 = b;
+        const srt = Array.from(fold).sort((p, q2) => p - q2), base = srt[Math.floor(nb * 0.2)];
+        let v1 = -Infinity, b1 = 0;
+        for (let d = -12; d <= 12; d++) { const b = (b0 + nb / 2 + d + nb) % nb; if (fold[b] > v1) { v1 = fold[b]; b1 = b; } }
+        // valleys between the main beat and the candidate
+        const valley = (from, to) => { let m = Infinity; for (let j = from; j !== to; j = (j + 1) % nb) m = Math.min(m, fold[j]); return m; };
+        const vA = valley((b0 + 4) % nb, (b1 - 3 + nb) % nb), vB = valley((b1 + 4) % nb, (b0 - 3 + nb) % nb);
+        const prom = v1 - Math.max(vA, vB);
+        if (prom > 0.06 * (fold[b0] - base) && v1 > 1.4 * Math.max(vA, vB, 1e-12)) Q = Q / 2; else break;
+      }
+      const P = Q / this.dfs;
+      if (this.Pfit && Math.abs(P - this.Pfit) / this.Pfit > 0.08) this.Pfit = null;
+      this.Pac = P;
+    }
+
+    // analysis over the last `win` seconds (or all ticks if win is 0)
+    analyze(win = 30) {
+      const Pref = this.Pfit || this.Pac;
+      if (!Pref) return null;
+      const tEnd = this.time, tStart = win ? tEnd - win : -1;
+      const raw = this.ticks.filter(k => k.t >= tStart);
+      if (raw.length < 8) return null;
+      // drop doubles (keep louder)
+      const tk = [];
+      for (const k of raw) {
+        const last = tk[tk.length - 1];
+        if (last && k.t - last.t < 0.5 * Pref) { if (k.amp > last.amp) tk[tk.length - 1] = k; }
+        else tk.push(k);
+      }
+      // index beats
+      const ns = [0], ts = [tk[0].t];
+      for (let k = 1; k < tk.length; k++) {
+        const d = Math.max(1, Math.round((tk[k].t - tk[k - 1].t) / Pref));
+        ns.push(ns[k - 1] + d); ts.push(tk[k].t);
+      }
+      let f = fit3(ns, ts);
+      if (!f) return null;
+      // robust refit
+      const res = ts.map((t, k) => t - (f.a + f.P * (ns[k] - f.n0) + f.c * (ns[k] & 1)));
+      const ab = res.map(Math.abs).sort((p, q) => p - q);
+      const mad = ab[Math.floor(ab.length / 2)] * 1.4826;
+      const lim = Math.max(4 * mad, 0.0004);
+      const use = res.map(v => Math.abs(v) <= lim);
+      const f2 = fit3(ns, ts, use); if (f2) f = f2;
+      let ss = 0, m = 0, nb = 0, Sxx = 0;
+      for (let k = 0; k < ns.length; k++) if (use[k]) { nb += ns[k] - f.n0; m++; }
+      nb /= m;
+      const out = [];
+      for (let k = 0; k < ns.length; k++) {
+        const base = f.a + f.P * (ns[k] - f.n0);
+        const r = ts[k] - base - f.c * (ns[k] & 1);
+        if (use[k]) { ss += r * r; Sxx += (ns[k] - f.n0 - nb) ** 2; }
+        out.push({ t: ts[k], n: ns[k], odd: ns[k] & 1, dev: ts[k] - base - f.c / 2, ok: use[k] });
+      }
+      const sd = Math.sqrt(ss / Math.max(1, m - 3));
+      const seP = sd / Math.sqrt(Sxx || 1);
+      if (Math.abs(f.P - Pref) / Pref < 0.05 && m >= 20) this.Pfit = f.P;
+      const span = ts[ts.length - 1] - ts[0];
+      const expected = ns[ns.length - 1] - ns[0] + 1;
+      return {
+        P: f.P, bph: 3600 / f.P, be: Math.abs(f.c), bePct: Math.abs(f.c) / f.P * 100, oneParity: !!f.oneParity,
+        jitter: sd, seP, relSe: seP / f.P, beats: m, expected, coverage: m / expected,
+        outliers: ns.length - m, span, ticks: out,
+      };
+    }
+  }
+  // copy filtered signal [i0, i0+len) from ring (zeros if unavailable)
+  Engine.prototype.segment = function (i0, len, out) {
+    out = out || new Float32Array(len);
+    for (let k = 0; k < len; k++) {
+      const j = i0 + k;
+      out[k] = (j >= 0 && j < this.i && this.i - j <= this.rLen) ? this.ring[j % this.rLen] : 0;
+    }
+    return out;
+  };
+  // envelope (500 Hz) for the last `sec` seconds
+  Engine.prototype.envTail = function (sec) {
+    const N = Math.min(this.dN, Math.round(sec * this.dfs), this.dCap), out = new Float32Array(N);
+    for (let k = 0; k < N; k++) out[k] = this.dBuf[(this.dN - N + k) % this.dCap];
+    return out;
+  };
+  // rate per segment of `seg` seconds from an analyze() result
+  function segments(res, seg = 10) {
+    const out = [], tk = res.ticks.filter(k => k.ok);
+    if (!tk.length) return out;
+    let s0 = tk[0].t, ns = [], ts = [];
+    const flush = () => { if (ns.length >= 12) { const f = fit3(ns, ts); if (f) out.push(3600 / f.P); } ns = []; ts = []; };
+    for (const k of tk) {
+      if (k.t - s0 >= seg) { flush(); s0 = k.t; }
+      ns.push(k.n); ts.push(k.t);
+    }
+    if (ns.length && ts[ts.length - 1] - ts[0] > seg * 0.7) flush();
+    return out;
+  }
+  return { Engine, fit3, segments };
+})();
+if (typeof module !== 'undefined') module.exports = TG;
+
+</script>
+<script>
+{
+/* ---------- translations: [English, Русский, Română] ---------- */
+const D = {
+  docTitle: [`Clock Timegrapher`, `Таймграфер для часов`, `Timegrapher pentru ceasuri`],
+  title: [`Timegrapher`, `Таймграфер`, `Timegrapher`],
+  sub: [`Check and adjust the rate of mechanical clocks — balance-wheel and pendulum`, `Проверка и настройка хода механических часов — с балансом и с маятником`, `Verificarea și reglarea mersului ceasurilor mecanice — cu balansier și cu pendul`],
+  typeGroup: [`Clock type`, `Тип часов`, `Tipul ceasului`],
+  bal: [`Balance wheel`, `Баланс`, `Balansier`],
+  pen: [`Pendulum`, `Маятник`, `Pendul`],
+  listen: [`Listen`, `Слушать`, `Ascultă`],
+  stop: [`Stop`, `Стоп`, `Stop`],
+  openRec: [`Open recording`, `Открыть запись`, `Deschide înregistrarea`],
+  stInit: [`Tap “Listen”, or open a recording of the ticking (1–2 minutes).`, `Нажмите «Слушать» или откройте запись тиканья (1–2 минуты).`, `Apăsați „Ascultă” sau deschideți o înregistrare a ticăitului (1–2 minute).`],
+  micTitle: [`Microphone not available on this page`, `Микрофон недоступен на этой странице`, `Microfonul nu este disponibil pe această pagină`],
+  micHow: [`Record the ticking with the phone's voice recorder (1–2 minutes, phone pressed against the case, quiet room) and tap “Open recording”. For live mode, open this same page from a regular website (https).`,
+    `Запишите тиканье диктофоном телефона (1–2 минуты, телефон прижат к корпусу, вокруг тихо) и нажмите «Открыть запись». Для живого режима откройте эту же страницу с обычного сайта (https).`,
+    `Înregistrați ticăitul cu reportofonul telefonului (1–2 minute, telefonul lipit de carcasă, liniște în jur) și apăsați „Deschide înregistrarea”. Pentru modul live, deschideți aceeași pagină de pe un site obișnuit (https).`],
+  micClaude: [`Inside Claude, the browser doesn't give pages access to the microphone.`, `Внутри Claude браузер не даёт страницам доступ к микрофону.`, `În Claude, browserul nu oferă paginilor acces la microfon.`],
+  micLocal: [`The page is opened as a file (the address starts with content:// or file://). Browsers don't give files the microphone and don't even ask — an https:// link is needed.`,
+    `Страница открыта как файл (адрес начинается с content:// или file://). Браузеры не дают микрофон файлам и даже не спрашивают разрешения — нужна ссылка https://.`,
+    `Pagina este deschisă ca fișier (adresa începe cu content:// sau file://). Browserele nu oferă microfonul fișierelor și nici nu cer permisiunea — este nevoie de un link https://.`],
+  micDenied: [`The browser refused microphone access. Check the microphone permission for this site (lock icon left of the address) and for the browser itself in Android settings.`,
+    `Браузер отказал в доступе к микрофону. Проверьте разрешение микрофона для этого сайта (значок замка слева от адреса) и для самого браузера в настройках Android.`,
+    `Browserul a refuzat accesul la microfon. Verificați permisiunea microfonului pentru acest site (lacătul din stânga adresei) și pentru browser în setările Android.`],
+  micNoApi: [`The browser doesn't provide microphone access on this page.`, `Браузер не даёт доступ к микрофону на этой странице.`, `Browserul nu oferă acces la microfon pe această pagină.`],
+  micErr: [`Couldn't start the microphone: {e}.`, `Не удалось включить микрофон: {e}.`, `Microfonul nu a putut fi pornit: {e}.`],
+  micAudio: [`Couldn't start audio processing.`, `Не удалось запустить обработку звука.`, `Procesarea sunetului nu a putut fi pornită.`],
+  stMicFail: [`Microphone unavailable — use “Open recording”.`, `Микрофон недоступен — используйте «Открыть запись».`, `Microfon indisponibil — folosiți „Deschide înregistrarea”.`],
+  stLocal: [`Live mode doesn't work here — open a recording, or open the page via an https:// link.`, `Живой режим здесь не работает — откройте запись или страницу по ссылке https://.`, `Modul live nu funcționează aici — deschideți o înregistrare sau pagina printr-un link https://.`],
+  stClaude: [`Open a recording of the ticking (1–2 minutes) — or run the page from a regular website for live mode.`, `Откройте запись тиканья (1–2 минуты) — или запустите страницу с обычного сайта для живого режима.`, `Deschideți o înregistrare a ticăitului (1–2 minute) — sau rulați pagina de pe un site obișnuit pentru modul live.`],
+  stReq: [`Requesting the microphone…`, `Запрашиваю микрофон…`, `Se solicită microfonul…`],
+  stListen: [`Listening · {sr} Hz · {pipe}`, `Слушаю · {sr} Гц · {pipe}`, `Ascult · {sr} Hz · {pipe}`],
+  pipeDirect: [`direct stream`, `прямой поток`, `flux direct`],
+  pipeWA: [`Web Audio (less accurate)`, `Web Audio (менее точно)`, `Web Audio (mai puțin precis)`],
+  stStopped: [`Stopped. The last measurement stays on screen.`, `Остановлено. Последний замер сохранён на экране.`, `Oprit. Ultima măsurătoare rămâne pe ecran.`],
+  stReading: [`Reading the recording…`, `Читаю запись…`, `Se citește înregistrarea…`],
+  stBadFile: [`Couldn't read the file. m4a, mp3, wav and ogg work.`, `Не удалось прочитать файл. Подойдут m4a, mp3, wav, ogg.`, `Fișierul nu a putut fi citit. Merg m4a, mp3, wav, ogg.`],
+  stProc: [`Processing… {p} %`, `Обработка… {p} %`, `Procesare… {p} %`],
+  stFile: [`Recording “{name}” · {d} s · {n} beats`, `Запись «{name}» · {d} с · {n} ударов`, `Înregistrarea „{name}” · {d} s · {n} bătăi`],
+  stFileNone: [`Recording “{name}” · {d} s · no beats found`, `Запись «{name}» · {d} с · удары не найдены`, `Înregistrarea „{name}” · {d} s · nu s-au găsit bătăi`],
+  hRead: [`Daily rate`, `Суточный ход`, `Abatere zilnică`],
+  g10m: [`−10 min`, `−10 мин`, `−10 min`], g10p: [`+10 min`, `+10 мин`, `+10 min`],
+  kBph: [`Rate, beats/h`, `Частота, уд/ч`, `Frecvență, bătăi/h`],
+  kPer: [`Beat period`, `Период удара`, `Perioada bătăii`],
+  kBe: [`Tick‑tock (beat error)`, `Тик‑так (неравномерность)`, `Tic‑tac (eroare de bătaie)`],
+  kJit: [`Beat scatter`, `Разброс ударов`, `Dispersia bătăilor`],
+  kSeg: [`Stability (10‑s segments)`, `Стабильность (10‑с отрезки)`, `Stabilitate (segmente de 10 s)`],
+  kCnt: [`Beats accepted`, `Принято ударов`, `Bătăi acceptate`],
+  tick: [`tick`, `тик`, `tic`], tock: [`tock`, `так`, `tac`],
+  waiting: [`Waiting for a signal`, `Ожидание сигнала`, `Se așteaptă semnalul`],
+  rhythmFound: [`Rhythm found, collecting beats…`, `Ритм найден, собираю удары…`, `Ritm găsit, se colectează bătăile…`],
+  searching: [`Looking for the rhythm — keep the phone at the clock`, `Ищу ритм — держите телефон у часов`, `Caut ritmul — țineți telefonul lângă ceas`],
+  noBeats: [`No beats found`, `Удары не найдены`, `Nu s-au găsit bătăi`],
+  uBph: [`beats/h`, `уд/ч`, `bătăi/h`], uBps: [`beats/s`, `уд/с`, `bătăi/s`],
+  uSd: [`s/day`, `с/сут`, `s/zi`], uMs: [`ms`, `мс`, `ms`], uS: [`s`, `с`, `s`], uMin: [`min`, `мин`, `min`], uH: [`h`, `ч`, `h`], uMm: [`mm`, `мм`, `mm`], uHz: [`Hz`, `Гц`, `Hz`],
+  perDay: [`per day`, `в сутки`, `pe zi`],
+  setTgtHint: [`Set the target rate below to see the daily gain or loss`, `Задайте целевую частоту ниже — тогда будет виден суточный ход`, `Setați frecvența țintă mai jos pentru a vedea abaterea zilnică`],
+  inTol: [`within tolerance`, `в допуске`, `în toleranță`], gaining: [`gaining`, `спешат`, `avansează`], losing: [`losing`, `отстают`, `întârzie`],
+  prec: [`{w} · measurement precision ±{p} s/day`, `{w} · точность замера ±{p} с/сут`, `{w} · precizia măsurării ±{p} s/zi`],
+  prelim: [`Preliminary — still collecting beats…`, `Предварительно — ещё собираю удары…`, `Preliminar — încă se colectează bătăi…`],
+  noTock: [`“tock” not heard`, `«так» не слышно`, `„tac” nu se aude`],
+  ofN: [`{a} of {b}`, `{a} из {b}`, `{a} din {b}`],
+  advIdle: [`Choose the clock type, tap “Listen” and hold the phone against the clock — or open a recording.`, `Выберите тип часов, нажмите «Слушать» и приложите телефон к часам — или откройте запись.`, `Alegeți tipul ceasului, apăsați „Ascultă” și țineți telefonul lipit de ceas — sau deschideți o înregistrare.`],
+  advListen: [`Listening. Press the phone's microphone against the case and watch the oscilloscope.`, `Слушаю. Прижмите микрофон телефона к корпусу и следите за осциллографом.`, `Ascult. Lipiți microfonul telefonului de carcasă și urmăriți osciloscopul.`],
+  advCollect: [`Collecting beats for an accurate measurement. Don't touch the clock or the phone.`, `Собираю удары для точного замера. Не трогайте часы и телефон.`, `Colectez bătăi pentru o măsurătoare precisă. Nu atingeți ceasul și telefonul.`],
+  advNoTgt: [`Rate measured. Set the target rate to find out whether the clock gains or loses.`, `Частота измерена. Задайте целевую частоту, чтобы узнать, спешат часы или отстают.`, `Frecvența a fost măsurată. Setați frecvența țintă ca să aflați dacă ceasul avansează sau întârzie.`],
+  advInTol: [`<b>Rate within tolerance</b> (±{t} s/day). No adjustment needed.`, `<b>Ход в допуске</b> (±{t} с/сут). Регулировать ход не нужно.`, `<b>Mersul este în toleranță</b> (±{t} s/zi). Nu este nevoie de reglaj.`],
+  advBalSlow: [`<b>The clock loses {amt} per day.</b> Move the regulator a little toward <b>“+” (F, A — faster)</b>.`, `<b>Часы отстают на {amt} в сутки.</b> Сдвиньте градусник (регулятор) немного к <b>«+» (F, A — быстрее)</b>.`, `<b>Ceasul întârzie cu {amt} pe zi.</b> Mutați puțin racheta (regulatorul) spre <b>„+” (F, A — mai repede)</b>.`],
+  advBalFast: [`<b>The clock gains {amt} per day.</b> Move the regulator a little toward <b>“−” (S, R — slower)</b>.`, `<b>Часы спешат на {amt} в сутки.</b> Сдвиньте градусник (регулятор) немного к <b>«−» (S, R — медленнее)</b>.`, `<b>Ceasul avansează cu {amt} pe zi.</b> Mutați puțin racheta (regulatorul) spre <b>„−” (S, R — mai încet)</b>.`],
+  advBalSteps: [`Make small steps and wait 20–30 s for the number to update. Save measurements — that shows how much one division changes the rate.`, `Делайте маленькие шаги и ждите 20–30 с, пока число обновится. Записывайте замеры — так видно, сколько даёт одно деление.`, `Faceți pași mici și așteptați 20–30 s până se actualizează cifra. Salvați măsurătorile — așa vedeți cât schimbă o diviziune.`],
+  advPenSlow: [`<b>The clock loses {amt} per day.</b> Raise the pendulum bob by about <b>{mm} mm</b>{turns}.`, `<b>Часы отстают на {amt} в сутки.</b> Поднимите чечевицу маятника примерно на <b>{mm} мм</b>{turns}.`, `<b>Ceasul întârzie cu {amt} pe zi.</b> Ridicați lentila pendulului cu aproximativ <b>{mm} mm</b>{turns}.`],
+  advPenFast: [`<b>The clock gains {amt} per day.</b> Lower the pendulum bob by about <b>{mm} mm</b>{turns}.`, `<b>Часы спешат на {amt} в сутки.</b> Опустите чечевицу маятника примерно на <b>{mm} мм</b>{turns}.`, `<b>Ceasul avansează cu {amt} pe zi.</b> Coborâți lentila pendulului cu aproximativ <b>{mm} mm</b>{turns}.`],
+  turns: [` ≈ {n} turns of the nut`, ` ≈ {n} оборота гайки`, ` ≈ {n} ture ale piuliței`],
+  advPenLen: [`Calculated pendulum length ≈ {L} mm. This is an estimate — after adjusting, wait for a new measurement.`, `Расчётная длина маятника ≈ {L} мм. Это оценка — после подкрутки дождитесь нового замера.`, `Lungimea calculată a pendulului ≈ {L} mm. Este o estimare — după reglaj, așteptați o nouă măsurătoare.`],
+  advOnePar: [`Only every second beat is heard (quiet “tock”). The rate is measured correctly, but tick‑tock evenness isn't. Try another spot for the phone.`, `Слышен только каждый второй удар (тихий «так»). Ход измеряется верно, а неравномерность тик‑так — нет. Попробуйте другое место для телефона.`, `Se aude doar fiecare a doua bătaie („tac” slab). Mersul se măsoară corect, dar uniformitatea tic‑tac nu. Încercați alt loc pentru telefon.`],
+  advPenBeat: [`<b>Out of beat:</b> tick and tock differ by {p} %. Bend the crutch slightly or tilt the case a little, and watch the number go down.`, `<b>Не в такте:</b> тик и так различаются на {p} %. Слегка подогните вилку анкера или чуть наклоните корпус и следите, чтобы число уменьшалось.`, `<b>Nu este în bătaie:</b> tic și tac diferă cu {p} %. Îndoiți ușor furca pendulului sau înclinați puțin carcasa și urmăriți ca cifra să scadă.`],
+  advBalBeat: [`<b>Tick‑tock uneven</b> ({p} %). You can turn the hairspring collet slightly or move the stud, watching the number go down.`, `<b>Тик‑так неравномерны</b> ({p} %). Можно чуть повернуть колодку волоска или сдвинуть колонку, следя, чтобы число уменьшалось.`, `<b>Tic‑tac neuniform</b> ({p} %). Puteți roti puțin virola spiralei sau muta pitonul, urmărind ca cifra să scadă.`],
+  advBeatOk: [`Tick‑tock: {p} % — acceptable.`, `Тик‑так: {p} % — допустимо.`, `Tic‑tac: {p} % — acceptabil.`],
+  advBeatOkPen: [`Tick‑tock: {p} % — acceptable, but the pendulum is better set more exactly in beat.`, `Тик‑так: {p} % — допустимо, но маятник лучше выставить точнее в такт.`, `Tic‑tac: {p} % — acceptabil, dar e mai bine ca pendulul să fie pus mai exact în bătaie.`],
+  advCover: [`Some beats were not recognised — move the phone closer or reduce the noise.`, `Часть ударов не распознана — придвиньте телефон ближе или уберите шум.`, `Unele bătăi nu au fost recunoscute — apropiați telefonul sau reduceți zgomotul.`],
+  sugLike: [`Looks like <b>{v}</b> beats/h (deviation {d} %).`, `Похоже на <b>{v}</b> уд/ч (отклонение {d} %).`, `Pare a fi <b>{v}</b> bătăi/h (abatere {d} %).`],
+  sugCheck: [`Check it by gear teeth or by the daily drift.`, `Проверьте по зубьям или по суточному уходу.`, `Verificați după dinții roților sau după abaterea zilnică.`],
+  sugNone: [`No standard rate nearby — calculate the target from gear teeth or from the daily drift.`, `Ближайшей стандартной частоты нет — рассчитайте цель по зубьям или по суточному уходу.`, `Nicio frecvență standard apropiată — calculați ținta după dinții roților sau după abaterea zilnică.`],
+  setTarget: [`Set as target`, `Сделать целью`, `Setează ca țintă`],
+  hScope: [`Oscilloscope`, `Осциллограф`, `Osciloscop`],
+  viewGroup: [`View`, `Вид`, `Vedere`],
+  vRoll: [`Stream`, `Поток`, `Flux`], vZoom: [`Beat close-up`, `Удар крупно`, `Bătaie mărită`],
+  snr: [`Signal/noise`, `Сигнал/шум`, `Semnal/zgomot`],
+  snr4: [`excellent`, `отлично`, `excelent`], snr3: [`good`, `хорошо`, `bun`], snr2: [`weak`, `слабо`, `slab`], snr1: [`not heard`, `не слышно`, `nu se aude`],
+  snrNone: [`no beats`, `нет ударов`, `fără bătăi`],
+  lgSig: [`signal`, `сигнал`, `semnal`], lgEnv: [`envelope`, `огибающая`, `anvelopă`], lgThr: [`trigger threshold`, `порог срабатывания`, `prag de declanșare`],
+  scopeHint: [`Move the phone around the case: each beat should rise clearly above the red threshold, and Signal/noise should read “good” or “excellent”. The microphone is usually at the bottom of the phone.`,
+    `Двигайте телефон по корпусу: каждый удар должен чётко подниматься над красным порогом, а «Сигнал/шум» — быть «хорошо» или «отлично». Микрофон обычно внизу телефона.`,
+    `Mutați telefonul pe carcasă: fiecare bătaie trebuie să se ridice clar peste pragul roșu, iar „Semnal/zgomot” să arate „bun” sau „excelent”. Microfonul e de obicei în partea de jos a telefonului.`],
+  cvNoSig: [`No signal`, `Нет сигнала`, `Fără semnal`], cvNoBeats: [`No beats found yet`, `Удары ещё не найдены`, `Încă nu s-au găsit bătăi`], cvMoment: [`moment of beat`, `момент удара`, `momentul bătăii`],
+  hTape: [`Beat tape`, `Лента ударов`, `Banda bătăilor`],
+  tapeHint: [`Last 60 s. Flat horizontal bands mean a steady rate; the gap between the blue and gold bands is the tick‑tock unevenness.`, `Последние 60 с. Ровные горизонтальные полосы — стабильный ход; расстояние между синей и золотой — неравномерность тик‑так.`, `Ultimele 60 s. Benzile orizontale drepte înseamnă mers stabil; distanța dintre banda albastră și cea aurie este neuniformitatea tic‑tac.`],
+  discarded: [`discarded`, `отброшенные`, `eliminate`],
+  cvTapeEmpty: [`The tape appears after the first beats`, `Лента появится после первых ударов`, `Banda apare după primele bătăi`],
+  cvNow: [`now`, `сейчас`, `acum`], cvRecLen: [`{T} s of recording`, `{T} с записи`, `{T} s de înregistrare`],
+  hTgt: [`Target rate`, `Целевая частота`, `Frecvența țintă`],
+  tgtHint: [`How many beats per hour the clock is designed to make. Without it the page shows the rate, but not the daily gain or loss.`, `Сколько ударов в час часы должны делать по конструкции. Без неё приложение покажет частоту, но не суточный ход.`, `Câte bătăi pe oră trebuie să facă ceasul conform construcției. Fără ea pagina arată frecvența, dar nu și abaterea zilnică.`],
+  tgtLabel: [`Beats/h (vibrations per hour)`, `Уд/ч (полуколебаний в час)`, `Bătăi/h (semioscilații pe oră)`],
+  tgtPh: [`e.g. 18000`, `напр. 18000`, `ex. 18000`],
+  reset: [`Reset`, `Сбросить`, `Resetează`],
+  pre3600: [`seconds pendulum, ≈994 mm`, `секундный, ≈994 мм`, `pendul de secundă, ≈994 mm`],
+  gearSum: [`Calculate from gear teeth`, `Рассчитать по зубьям колёс`, `Calculează după dinții roților`],
+  gearHint: [`The center wheel turns once per hour. Enter the tooth counts of the wheels and of the pinions (the small gears on the next wheel's arbor).`, `Центральное колесо делает 1 оборот в час. Укажите число зубьев колёс и трибов (шестерёнок‑«трибов» на оси следующего колеса).`, `Roata centrală face o rotație pe oră. Introduceți numărul de dinți ai roților și ai pinioanelor (roțile mici de pe axul roții următoare).`],
+  gWheel: [`Wheel, teeth`, `Колесо, зубьев`, `Roată, dinți`], gPinion: [`Pinion, leaves`, `Триб, зубьев`, `Pinion, dinți`],
+  gCenter: [`Center`, `Центральное`, `Centrală`], gThird: [`Third`, `Третье`, `A treia`], gFourth: [`Fourth`, `Четвёртое`, `A patra`], gEscape: [`Escape wheel`, `Спусковое (ходовое)`, `Roata de evadare`],
+  gearNote: [`Pre-filled example: Westclox Big Ben alarm clock — 15,000 beats/h. If there's no 4th wheel (common in pendulum clocks), untick it.`, `Подставлен пример: будильник Westclox Big Ben — 15 000 уд/ч. Если 4‑го колеса нет (часто у маятниковых), снимите галочку.`, `Exemplu precompletat: deșteptătorul Westclox Big Ben — 15 000 bătăi/h. Dacă nu există roata a 4-a (des la ceasurile cu pendul), debifați-o.`],
+  gearRes: [`= {bph} beats/h (escape wheel: {rev} rev/h)`, `= {bph} уд/ч (спусковое колесо: {rev} об/ч)`, `= {bph} bătăi/h (roata de evadare: {rev} rot/h)`],
+  fillAll: [`Fill in all fields`, `Заполните все поля`, `Completați toate câmpurile`],
+  obsSum: [`Calculate from daily drift`, `Рассчитать по суточному уходу`, `Calculează după abaterea zilnică`],
+  obsHint: [`If you compared the clock with exact time: first measure the rate here (same position and winding), then enter how far the clock drifted.`, `Если вы сверяли часы с точным временем: сначала измерьте частоту здесь (в том же положении и заводе), затем введите, на сколько часы ушли.`, `Dacă ați comparat ceasul cu ora exactă: măsurați mai întâi frecvența aici (aceeași poziție și întoarcere), apoi introduceți cât a deviat ceasul.`],
+  oHl: [`Over how many hours`, `За сколько часов`, `În câte ore`], oMl: [`Drifted by, min`, `Ушли на, мин`, `A deviat cu, min`], oSl: [`and sec`, `и сек`, `și sec`], oDl: [`Direction`, `Направление`, `Direcție`],
+  oLost: [`lost`, `отстали`, `a rămas în urmă`], oGained: [`gained`, `спешили`, `a luat-o înainte`],
+  obsNeed: [`First take a measurement (listen to the clock for 30 s or open a recording).`, `Сначала сделайте замер (послушайте часы 30 с или откройте запись).`, `Faceți mai întâi o măsurătoare (ascultați ceasul 30 s sau deschideți o înregistrare).`],
+  obsHours: [`Enter the observation time.`, `Укажите время наблюдения.`, `Introduceți durata observației.`],
+  obsRes: [`= {t} beats/h (now {n})`, `= {t} уд/ч (сейчас {n})`, `= {t} bătăi/h (acum {n})`],
+  hJ: [`Clock log`, `Журнал часов`, `Jurnalul ceasurilor`],
+  clkL: [`Clock`, `Часы`, `Ceas`], clkNone: [`— none selected —`, `— не выбраны —`, `— niciunul selectat —`],
+  clkNew: [`New clock`, `Новые часы`, `Ceas nou`], del: [`Delete`, `Удалить`, `Șterge`], delSure: [`Really delete?`, `Точно удалить?`, `Sigur ștergeți?`],
+  nameL: [`Name`, `Название`, `Nume`], namePh: [`e.g. “Slava” alarm clock`, `напр. Будильник «Слава»`, `ex. Deșteptător „Slava”`], add: [`Add`, `Добавить`, `Adaugă`],
+  noteL: [`Note for this measurement`, `Заметка к замеру`, `Notă pentru măsurătoare`], notePh: [`dial up, fully wound`, `циферблатом вверх, полный завод`, `cadranul în sus, întors complet`],
+  rec: [`Save measurement`, `Записать замер`, `Salvează măsurătoarea`],
+  thDate: [`Date`, `Дата`, `Data`], thBph: [`Beats/h`, `Уд/ч`, `Bătăi/h`], thDev: [`Rate, s/day`, `Ход, с/сут`, `Abatere, s/zi`], thBe: [`Tick‑tock`, `Тик‑так`, `Tic‑tac`], thNote: [`Note`, `Заметка`, `Notă`],
+  jEmpty: [`No measurements yet. Choose or add a clock, take a measurement and tap “Save measurement”.`, `Замеров пока нет. Выберите или добавьте часы, сделайте замер и нажмите «Записать замер».`, `Încă nu există măsurători. Alegeți sau adăugați un ceas, faceți o măsurătoare și apăsați „Salvează măsurătoarea”.`],
+  delRow: [`Delete measurement`, `Удалить замер`, `Șterge măsurătoarea`],
+  bkSum: [`Log backup`, `Резервная копия журнала`, `Copie de rezervă a jurnalului`],
+  bkHint: [`The log is stored only in this browser. Copy the text and keep it somewhere safe; paste it back and tap “Load” to restore.`, `Журнал хранится только в этом браузере. Скопируйте текст и сохраните его, чтобы не потерять; вставьте обратно и нажмите «Загрузить», чтобы восстановить.`, `Jurnalul este păstrat doar în acest browser. Copiați textul și păstrați-l; lipiți-l înapoi și apăsați „Încarcă” pentru a-l restaura.`],
+  copy: [`Copy`, `Копировать`, `Copiază`], load: [`Load`, `Загрузить`, `Încarcă`],
+  copied: [`Copied.`, `Скопировано.`, `Copiat.`], selManual: [`Selected — copy it manually.`, `Выделено — скопируйте вручную.`, `Selectat — copiați manual.`],
+  loaded: [`Log loaded.`, `Журнал загружен.`, `Jurnal încărcat.`], loadBad: [`Didn't work: the text doesn't look like a log backup.`, `Не получилось: текст не похож на копию журнала.`, `Nu a mers: textul nu arată ca o copie a jurnalului.`],
+  needClock: [`First choose or add a clock.`, `Сначала выберите или добавьте часы.`, `Mai întâi alegeți sau adăugați un ceas.`],
+  notReady: [`The measurement isn't ready yet — wait for a stable number.`, `Замер ещё не готов — дождитесь стабильного числа.`, `Măsurătoarea nu e gata încă — așteptați o cifră stabilă.`],
+  saved: [`Saved.`, `Записано.`, `Salvat.`], savedDelta: [` Change since the last measurement: {d}/day.`, ` Изменение к прошлому замеру: {d}/сут.`, ` Schimbare față de măsurătoarea anterioară: {d}/zi.`],
+  hSet: [`Settings`, `Настройки`, `Setări`],
+  winL: [`Averaging window`, `Окно усреднения`, `Fereastra de mediere`], sensL: [`Sensitivity`, `Чувствительность`, `Sensibilitate`],
+  hpL: [`Filter, from Hz`, `Фильтр, от Гц`, `Filtru, de la Hz`], auto: [`auto`, `авто`, `auto`],
+  tolBL: [`Tolerance, s/day (balance)`, `Допуск, с/сут (баланс)`, `Toleranță, s/zi (balansier)`], tolPL: [`Tolerance, s/day (pendulum)`, `Допуск, с/сут (маятник)`, `Toleranță, s/zi (pendul)`],
+  pitchL: [`Pendulum nut thread pitch, mm`, `Шаг резьбы гайки маятника, мм`, `Pasul filetului piuliței pendulului, mm`], pitchPh: [`e.g. 0.7`, `напр. 0,7`, `ex. 0,7`],
+  ppmL: [`Phone clock correction, ppm`, `Поправка часов телефона, ppm`, `Corecția ceasului telefonului, ppm`],
+  cal: [`Calibrate with a quartz clock`, `Калибровать по кварцевым часам`, `Calibrează cu un ceas cu quarț`],
+  calHint: [`A quartz clock with a seconds hand (1 beat per second) is more accurate than the phone. Listen to it for 1–2 minutes and tap “Calibrate” — the correction then applies to all measurements. Without it, the phone's own error is usually 2–4 s/day.`,
+    `Кварцевые часы с секундной стрелкой (1 удар в секунду) идут точнее телефона. Послушайте их 1–2 минуты и нажмите «Калибровать» — поправка учтётся во всех замерах. Без неё погрешность телефона обычно 2–4 с/сут.`,
+    `Un ceas cu quarț cu secundar (1 bătaie pe secundă) este mai precis decât telefonul. Ascultați-l 1–2 minute și apăsați „Calibrează” — corecția se aplică apoi tuturor măsurătorilor. Fără ea, eroarea telefonului este de obicei 2–4 s/zi.`],
+  calNeed: [`First listen to the quartz clock for 1–2 minutes (or open its recording).`, `Сначала послушайте кварцевые часы 1–2 минуты (или откройте их запись).`, `Mai întâi ascultați ceasul cu quarț 1–2 minute (sau deschideți înregistrarea lui).`],
+  calBad: [`This doesn't look like a quartz clock with 1 beat per second. Calibration unchanged.`, `Это не похоже на кварцевые часы с 1 ударом в секунду. Калибровка не изменена.`, `Nu pare un ceas cu quarț cu o bătaie pe secundă. Calibrarea nu s-a schimbat.`],
+  calDone: [`Done: correction {p} ppm (≈ {s} s/day). It applies to all measurements.`, `Готово: поправка {p} ppm (≈ {s} с/сут). Она учитывается во всех замерах.`, `Gata: corecție {p} ppm (≈ {s} s/zi). Se aplică tuturor măsurătorilor.`],
+  hHelp: [`How to use`, `Как пользоваться`, `Cum se folosește`],
+  h1: [`Choose the type: <b>Balance wheel</b> (alarm, desk and carriage clocks) or <b>Pendulum</b> (wall, floor and mantel clocks with a pendulum).`, `Выберите тип: <b>Баланс</b> (будильники, настольные и каретные часы) или <b>Маятник</b> (настенные, напольные, каминные с маятником).`, `Alegeți tipul: <b>Balansier</b> (deșteptătoare, ceasuri de birou și de călătorie) sau <b>Pendul</b> (ceasuri de perete, de podea și de șemineu cu pendul).`],
+  h2: [`Tap <b>“Listen”</b> and press the phone's microphone against the case. Use the oscilloscope to find the spot where beats rise clearly above the threshold. Without live mode: record 1–2 minutes with the voice recorder and tap <b>“Open recording”</b>.`, `Нажмите <b>«Слушать»</b> и приложите телефон микрофоном к корпусу. По осциллографу найдите место, где удары чётко выше порога. Без живого режима: запишите 1–2 минуты диктофоном и нажмите <b>«Открыть запись»</b>.`, `Apăsați <b>„Ascultă”</b> și lipiți microfonul telefonului de carcasă. Cu osciloscopul găsiți locul unde bătăile se ridică clar peste prag. Fără modul live: înregistrați 1–2 minute cu reportofonul și apăsați <b>„Deschide înregistrarea”</b>.`],
+  h3: [`Set the <b>target rate</b>: from the list, from gear teeth, or from the daily drift.`, `Задайте <b>целевую частоту</b>: из списка, по зубьям колёс или по суточному уходу.`, `Setați <b>frecvența țintă</b>: din listă, după dinții roților sau după abaterea zilnică.`],
+  h4: [`After 20–30 s the <b>daily rate</b> and advice appear. Adjust in small steps and wait for the number to update.`, `Через 20–30 с появится <b>суточный ход</b> и совет. Регулируйте маленькими шагами и ждите, пока число обновится.`, `După 20–30 s apar <b>abaterea zilnică</b> și sfatul. Reglați în pași mici și așteptați actualizarea cifrei.`],
+  h5: [`For a pendulum to be “in beat”, aim for tick‑tock unevenness below 1 %.`, `Чтобы маятник был «в такте», добивайтесь, чтобы неравномерность тик‑так была меньше 1 %.`, `Pentru ca pendulul să fie „în bătaie”, urmăriți o neuniformitate tic‑tac sub 1 %.`],
+  h6: [`Tap <b>“Save measurement”</b> to store the result in the clock's log.`, `Нажмите <b>«Записать замер»</b>, чтобы сохранить результат в журнал часов.`, `Apăsați <b>„Salvează măsurătoarea”</b> pentru a păstra rezultatul în jurnalul ceasului.`],
+  helpNote: [`A balance clock's rate changes with position and how far the mainspring is wound — check it in its working position, fully wound, and again a day later. The page does not measure balance amplitude.`, `Ход часов с балансом меняется с положением и заводом пружины — проверяйте в рабочем положении, при полном заводе и через сутки. Амплитуду баланса приложение не измеряет.`, `Mersul ceasurilor cu balansier depinde de poziție și de cât este întors arcul — verificați în poziția de lucru, cu arcul întors complet și din nou după o zi. Pagina nu măsoară amplitudinea balansierului.`],
+};
+const LANGS = ['en', 'ru', 'ro'], LOC = { en: 'en-US', ru: 'ru-RU', ro: 'ro-RO' };
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('tg.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('tg.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+const S = Object.assign({ lang: 'en', type: 'balance', target: null, win: 30, sens: 1, hp: 0, ppm: 0, tolB: 60, tolP: 20, pitch: null, clock: null, view: 'roll' }, store.get('settings', {}));
+if (!LANGS.includes(S.lang)) S.lang = 'en';
+const saveS = () => store.set('settings', S);
+const t = (k, p) => { const e = D[k]; let s = e ? (e[LANGS.indexOf(S.lang)] ?? e[0]) : k; if (p) for (const q in p) s = s.split('{' + q + '}').join(p[q]); return s; };
+const nf = (v, d = 0) => Number(v).toLocaleString(LOC[S.lang], { minimumFractionDigits: d, maximumFractionDigits: d });
+let J = store.get('journal', { clocks: [] });
+if (!J || !Array.isArray(J.clocks)) J = { clocks: [] };
+const saveJ = () => store.set('journal', J);
+
+const PRE = {
+  balance: [[14400, ''], [15000, ''], [16200, ''], [18000, ''], [19800, ''], [21600, '']],
+  pendulum: [[3600, 'pre3600'], [4800, 559], [5400, 442], [7200, 248]],
+};
+const WSRC = "class Cap extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0}process(i){const c=i[0]&&i[0][0];if(c){for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===2048){this.port.postMessage(this.b);this.b=new Float32Array(2048);this.n=0}}}return true}}registerProcessor('cap',Cap)";
+
+let eng = null, mode = 'idle', ctx = null, stream = null, node = null, lock = null, timer = null, raf = 0, reader = null, pipe = '';
+let last = null, lastTape = null, lastSeg = [], par = 0, lastTickT = -1;
+let scopeScale = 1e-3, stKey = ['stInit'], micKey = null, micPar = null;
+
+const status = (k, p) => { stKey = [k, p]; $('status').textContent = t(k, p); };
+const Pnow = () => eng && (eng.Pfit || eng.Pac);
+const ppmK = () => 1 + (Number(S.ppm) || 0) * 1e-6;
+const tol = () => Number(S.type === 'balance' ? S.tolB : S.tolP) || 30;
+
+function newEngine(fs) {
+  const e = new TG.Engine(fs, { type: S.type, sens: S.sens, hp: S.hp || undefined });
+  par = 0; lastTickT = -1;
+  e.onTick = tt => {
+    const P = e.Pfit || e.Pac;
+    if (lastTickT >= 0 && P) par = (par + Math.max(1, Math.round((tt - lastTickT) / P))) & 1; else par ^= 1;
+    lastTickT = tt;
+    e.ticks[e.ticks.length - 1].par = par;
+    if (mode === 'live') { const el = par ? $('lb') : $('la'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 90); }
+  };
+  return e;
+}
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.documentElement.lang = S.lang;
+  document.title = t('docTitle');
+  document.querySelectorAll('[data-i]').forEach(el => { el.textContent = t(el.dataset.i); });
+  document.querySelectorAll('[data-ih]').forEach(el => { el.innerHTML = t(el.dataset.ih); });
+  document.querySelectorAll('[data-ip]').forEach(el => { el.placeholder = t(el.dataset.ip); });
+  document.querySelectorAll('[data-ia]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.ia)); });
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
+  ['10', '20', '30', '60', '120'].forEach(v => { const o = $('win').querySelector(`option[value="${v}"]`); if (o) o.textContent = `${v} ${t('uS')}`; });
+  $('go').textContent = mode === 'live' ? t('stop') : t('listen');
+  $('status').textContent = t(stKey[0], stKey[1]);
+  if (micKey) $('micwhy').textContent = t(micKey, micPar) + (micKey !== 'micClaude' && window.self !== window.top ? ' ' + t('micClaude') : '');
+  $('calMsg').textContent = t('calHint');
+  renderPresets(); renderJ(); gearCalc(); refresh(); drawScope(); drawTape();
+  $('oRes').textContent = ''; $('recMsg').textContent = ''; $('jMsg').textContent = '';
+}
+
+/* ---------- formatting ---------- */
+function fmtDev(d) {
+  const s = d < 0 ? '−' : '+', a = Math.abs(d);
+  if (a >= 3600) return s + nf(a / 3600, 1) + ' ' + t('uH');
+  if (a >= 120) { const m = Math.floor(a / 60), r = Math.round(a - m * 60); return `${s}${m} ${t('uMin')} ${r} ${t('uS')}`; }
+  return s + nf(a, a < 10 ? 1 : 0) + ' ' + t('uS');
+}
+const fmtMs = v => nf(v * 1e3, v < 0.01 ? 2 : 1) + ' ' + t('uMs');
+const gaugePos = d => 50 + 50 * Math.sign(d) * Math.min(1, Math.log10(1 + Math.abs(d) / 5) / Math.log10(1 + 600 / 5));
+
+/* ---------- type / presets / target ---------- */
+function setType(ty) {
+  S.type = ty; saveS();
+  $('tBal').setAttribute('aria-pressed', ty === 'balance'); $('tPen').setAttribute('aria-pressed', ty === 'pendulum');
+  if (eng) eng.setOptions({ type: ty, hp: S.hp || (ty === 'balance' ? 1000 : 400) });
+  renderPresets(); refresh();
+}
+function renderPresets() {
+  $('presets').innerHTML = PRE[S.type].map(([v, l]) => {
+    const lab = typeof l === 'number' ? `≈${l} ${t('uMm')}` : l ? t(l) : '';
+    return `<button data-v="${v}" class="${Number(S.target) === v ? 'sel' : ''}">${nf(v)}${lab ? ' <span class="mut small">' + lab + '</span>' : ''}</button>`;
+  }).join('');
+  $('tgt').value = S.target || '';
+}
+function setTarget(v) {
+  v = Number(v);
+  S.target = v > 0 ? v : null; saveS(); renderPresets(); refresh();
+  const c = curClock(); if (c) { c.target = S.target; c.type = S.type; saveJ(); }
+}
+
+/* ---------- readout ---------- */
+function corrected(r) {
+  const P = r.P / ppmK();
+  return { P, bph: 3600 / P, dev: S.target ? ((3600 / S.target) / P - 1) * 86400 : null, se: r.relSe * 86400 };
+}
+function ready(r) { return r && r.beats >= 16 && r.span >= Math.min(mode === 'file' ? 8 : S.win * 0.6, 12); }
+
+function refresh() {
+  const r = last, bigv = $('bigv'), bigu = $('bigu'), bigl = $('bigl');
+  ['sBph', 'sPer', 'sBe', 'sJit', 'sSeg', 'sCnt'].forEach(k => $(k).textContent = '—');
+  $('sBe').className = 'v num'; bigl.className = 'mut'; $('lpm').textContent = '';
+  const tp = gaugePos(tol()) - 50;
+  $('tz').style.left = (50 - tp) + '%'; $('tz').style.width = (2 * tp) + '%';
+  if (!eng || !r) {
+    bigv.textContent = '—'; bigu.textContent = ''; $('gm').style.left = '50%';
+    bigl.textContent = !eng ? t('waiting') : Pnow() ? t('rhythmFound') : (mode === 'live' ? t('searching') : t('noBeats'));
+    advice(null); suggest(null); return;
+  }
+  const c = corrected(r);
+  $('sBph').textContent = nf(c.bph, 1);
+  $('sPer').textContent = c.P >= 1 ? nf(c.P, 3) + ' ' + t('uS') : nf(c.P * 1e3, 1) + ' ' + t('uMs');
+  $('sBe').textContent = r.oneParity ? t('noTock') : `${fmtMs(r.be)} · ${nf(r.bePct, 1)} %`;
+  $('sBe').className = 'v num ' + (r.oneParity ? 'warn' : r.bePct <= 1 ? 'ok' : r.bePct <= 3 ? 'warn' : 'bad');
+  $('sJit').textContent = fmtMs(r.jitter);
+  $('sCnt').textContent = t('ofN', { a: r.beats, b: r.expected });
+  if (lastSeg.length >= 2) {
+    const mn = Math.min(...lastSeg), mx = Math.max(...lastSeg), spread = (mx - mn) / 2 / ((mx + mn) / 2) * 86400;
+    $('sSeg').textContent = '±' + nf(spread, 0) + ' ' + t('uSd');
+  }
+  $('lpm').textContent = nf(1 / c.P, 2) + ' ' + t('uBps');
+  const ok = ready(r);
+  if (c.dev == null) {
+    bigv.textContent = nf(c.bph, 0); bigu.textContent = t('uBph');
+    bigl.textContent = t('setTgtHint');
+    $('gm').style.left = '50%';
+  } else {
+    bigv.textContent = fmtDev(c.dev); bigu.textContent = t('perDay');
+    const within = Math.abs(c.dev) <= tol();
+    const w = within ? t('inTol') : c.dev > 0 ? t('gaining') : t('losing');
+    bigl.textContent = ok ? t('prec', { w, p: nf(Math.max(c.se, 0.1), c.se < 10 ? 1 : 0) }) : t('prelim');
+    bigl.className = ok ? (within ? 'ok' : 'bad') : 'mut';
+    $('gm').style.left = gaugePos(c.dev) + '%';
+  }
+  advice(r, c, ok);
+  suggest(c);
+}
+
+function advice(r, c, ok) {
+  const el = $('adv'); let cls = ''; const h = [];
+  const pen = S.type === 'pendulum';
+  if (!r) h.push(mode === 'live' ? t('advListen') : t('advIdle'));
+  else if (!ok) h.push(t('advCollect'));
+  else {
+    if (c.dev == null) h.push(t('advNoTgt'));
+    else if (Math.abs(c.dev) <= tol()) h.push(t('advInTol', { t: nf(tol()) }));
+    else {
+      cls = 'ab';
+      const slow = c.dev < 0, amt = fmtDev(Math.abs(c.dev)).slice(1);
+      if (!pen) { h.push(t(slow ? 'advBalSlow' : 'advBalFast', { amt })); h.push(t('advBalSteps')); }
+      else {
+        const L = 9.81 * c.P * c.P / (Math.PI * Math.PI) * 1000;
+        const dL = 2 * (c.dev / 86400) * L, pitch = Number(S.pitch);
+        const turns = pitch > 0 ? t('turns', { n: nf(Math.abs(dL) / pitch, 1) }) : '';
+        h.push(t(slow ? 'advPenSlow' : 'advPenFast', { amt, mm: nf(Math.abs(dL), Math.abs(dL) < 1 ? 2 : 1), turns }));
+        h.push(t('advPenLen', { L: nf(L, 0) }));
+      }
+    }
+    if (r.oneParity) h.push(t('advOnePar'));
+    else if (r.bePct > 3) { cls = cls || 'aw'; h.push(t(pen ? 'advPenBeat' : 'advBalBeat', { p: nf(r.bePct, 1) })); }
+    else if (r.bePct > 1) h.push(t(pen ? 'advBeatOkPen' : 'advBeatOk', { p: nf(r.bePct, 1) }));
+    if (r.coverage < 0.8 && !r.oneParity) h.push(t('advCover'));
+  }
+  el.className = 'adv ' + cls; el.innerHTML = h.map(p => `<p>${p}</p>`).join('');
+}
+
+function suggest(c) {
+  const el = $('suggest');
+  if (S.target || !c) { el.textContent = ''; return; }
+  let best = null;
+  for (const [v] of PRE[S.type]) { const d = (c.bph - v) / v; if (!best || Math.abs(d) < Math.abs(best.d)) best = { v, d }; }
+  if (best && Math.abs(best.d) < 0.015) el.innerHTML = `${t('sugLike', { v: nf(best.v), d: (best.d < 0 ? '−' : '+') + nf(Math.abs(best.d) * 100, 2) })} <button data-v="${best.v}" class="pri" style="min-height:38px;margin-left:6px">${t('setTarget')}</button> <span class="mut">${t('sugCheck')}</span>`;
+  else el.innerHTML = `<span class="mut">${t('sugNone')}</span>`;
+}
+
+/* ---------- canvases ---------- */
+function prep(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  return { g, w, h };
+}
+function drawScope() {
+  const { g, w, h } = prep($('scope'));
+  g.font = '12px system-ui, sans-serif';
+  if (!eng || eng.i < eng.fs * 0.3) { g.fillStyle = '#7f93bd'; g.fillText(t('cvNoSig'), 10, 20); snrShow(0); return; }
+  const P = Pnow(), mid = h / 2;
+  g.strokeStyle = 'rgba(169,200,255,.12)'; g.lineWidth = 1;
+  for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(0, h * k / 4); g.lineTo(w, h * k / 4); g.stroke(); }
+  if (S.view === 'roll') {
+    const sec = Math.min(6, Math.max(1.5, P ? 3 * P : 2)), N = Math.round(sec * eng.fs), i0 = eng.i - N, cols = Math.max(50, Math.floor(w));
+    const ring = eng.ring, L = eng.rLen; let amax = 0;
+    const mn = new Float32Array(cols), mx = new Float32Array(cols);
+    for (let c = 0; c < cols; c++) {
+      let a = Infinity, b = -Infinity;
+      const j0 = i0 + Math.floor(c * N / cols), j1 = i0 + Math.floor((c + 1) * N / cols);
+      for (let j = Math.max(0, j0); j < j1; j++) { const v = ring[j % L]; if (v < a) a = v; if (v > b) b = v; }
+      if (a === Infinity) a = b = 0;
+      mn[c] = a; mx[c] = b; amax = Math.max(amax, -a, b);
+    }
+    scopeScale = Math.max(amax, scopeScale * 0.95, 1e-6);
+    const k = (h / 2 - 8) / scopeScale;
+    g.strokeStyle = '#a9c8ff'; g.lineWidth = 1; g.beginPath();
+    for (let c = 0; c < cols; c++) { const x = c * w / cols; g.moveTo(x, mid - mx[c] * k); g.lineTo(x, mid - mn[c] * k + 0.5); }
+    g.stroke();
+    const env = eng.envTail(sec);
+    g.strokeStyle = '#ffd27a'; g.lineWidth = 1.5; g.beginPath();
+    for (let q = 0; q < env.length; q++) { const x = w - (env.length - q) * w / (sec * eng.dfs), y = mid - env[q] * k; q ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    const ty = mid - eng.thr * k;
+    g.setLineDash([6, 5]); g.strokeStyle = '#ff8a80'; g.beginPath(); g.moveTo(0, ty); g.lineTo(w, ty); g.stroke(); g.setLineDash([]);
+    for (const tk of eng.ticks) {
+      if (tk.idx < i0) continue;
+      const x = (tk.idx - i0) / N * w;
+      g.fillStyle = tk.par ? '#ffd27a' : '#7ea2ff';
+      g.beginPath(); g.moveTo(x, h - 2); g.lineTo(x - 5, h - 11); g.lineTo(x + 5, h - 11); g.fill();
+    }
+    g.fillStyle = '#7f93bd'; g.textAlign = 'right'; g.fillText(`${nf(sec, 1)} ${t('uS')}`, w - 8, 14); g.textAlign = 'left';
+  } else {
+    const ticks = eng.ticks.slice(-6);
+    if (!ticks.length) { g.fillStyle = '#7f93bd'; g.fillText(t('cvNoBeats'), 10, 20); snrShow(0); return; }
+    const span = P ? Math.min(0.6 * P, S.type === 'balance' ? 0.06 : 0.15) : 0.06;
+    const pre = Math.round(0.2 * span * eng.fs), len = Math.round(span * eng.fs);
+    const segs = ticks.map(tk => eng.segment(tk.idx - pre, len));
+    let amax = 1e-6; for (const s of segs) for (const v of s) amax = Math.max(amax, Math.abs(v));
+    const k = (h / 2 - 8) / amax, step = Math.max(1, Math.floor(len / (w * 2)));
+    segs.forEach((s, n) => {
+      const old = segs.length - 1 - n;
+      g.strokeStyle = ticks[n].par ? `rgba(255,210,122,${1 - old * 0.15})` : `rgba(169,200,255,${1 - old * 0.15})`;
+      g.lineWidth = old ? 1 : 1.6; g.beginPath();
+      for (let q = 0; q < len; q += step) { const x = q / len * w, y = mid - s[q] * k; q ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    });
+    const x0 = pre / len * w;
+    g.strokeStyle = 'rgba(255,138,128,.7)'; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0, h); g.stroke();
+    g.fillStyle = '#7f93bd'; g.fillText(t('cvMoment'), x0 + 4, 14);
+    g.textAlign = 'right'; g.fillText(`${nf(span * 1e3, 0)} ${t('uMs')}`, w - 8, 14); g.textAlign = 'left';
+  }
+  const age = eng.time - (lastTickT < 0 ? -1e9 : lastTickT);
+  snrShow(eng.peakAvg > 0 && age < 3 * (P || 1) + 1 ? 20 * Math.log10(eng.peakAvg / eng.floor) : 0);
+}
+function snrShow(snr) {
+  $('snrb').style.width = Math.max(0, Math.min(100, snr / 40 * 100)) + '%';
+  $('snrv').textContent = snr > 0 ? `${nf(snr, 0)} dB — ${t(snr >= 24 ? 'snr4' : snr >= 14 ? 'snr3' : snr >= 8 ? 'snr2' : 'snr1')}` : t('snrNone');
+}
+const probe = document.createElement('span'); probe.hidden = true; document.body.appendChild(probe);
+function col(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
+function drawTape() {
+  const { g, w, h } = prep($('tape'));
+  const ink = col('--ink'), steel = col('--steel'), brass = col('--brass'), line = col('--line');
+  g.font = '12px system-ui, sans-serif'; g.fillStyle = ink;
+  const r = lastTape;
+  if (!r || !r.ticks.length) { g.globalAlpha = .55; g.fillText(t('cvTapeEmpty'), 12, 22); g.globalAlpha = 1; return; }
+  const tk = r.ticks, tEnd = tk[tk.length - 1].t, T = mode === 'file' ? Math.max(10, tEnd - tk[0].t) : 60;
+  const vals = tk.filter(k => k.ok).map(k => Math.abs(k.dev)).sort((a, b) => a - b);
+  const lim = Math.max(0.002, (vals[Math.floor(vals.length * 0.98)] || 0.002) * 1.25);
+  const padL = 44, padB = 22, W = w - padL - 8, H = h - padB - 8, y = v => 8 + H / 2 - v / lim * H / 2;
+  const stepMs = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s / 1000 * 3 >= lim) || 1000;
+  g.strokeStyle = line; g.lineWidth = 1; g.globalAlpha = 1;
+  for (let v = -Math.floor(lim * 1000 / stepMs) * stepMs; v <= lim * 1000; v += stepMs) {
+    const yy = y(v / 1000); g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 8, yy); g.stroke();
+    g.globalAlpha = .65; g.fillText((v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), stepMs < 1 ? 1 : 0), 4, yy + 4); g.globalAlpha = 1;
+  }
+  g.globalAlpha = .65; g.fillText(t('uMs'), 4, h - 6);
+  g.fillText(mode === 'file' ? t('cvRecLen', { T: nf(T, 0) }) : `−60 ${t('uS')}`, padL, h - 6);
+  g.textAlign = 'right'; g.fillText(t('cvNow'), w - 8, h - 6); g.textAlign = 'left'; g.globalAlpha = 1;
+  for (const k of tk) {
+    const x = padL + W * (1 - (tEnd - k.t) / T);
+    if (x < padL) continue;
+    g.fillStyle = g.strokeStyle = k.odd ? brass : steel;
+    g.beginPath(); g.arc(x, y(Math.max(-lim, Math.min(lim, k.dev))), 2.6, 0, 7);
+    k.ok ? g.fill() : g.stroke();
+  }
+}
+
+/* ---------- loop ---------- */
+function analyzeNow() {
+  if (!eng) return;
+  last = eng.analyze(mode === 'file' ? 0 : S.win);
+  lastTape = mode === 'file' ? last : eng.analyze(60);
+  lastSeg = lastTape ? TG.segments(lastTape, 10) : [];
+  refresh(); drawTape();
+}
+let lastDraw = 0;
+function frame(ts) { if (ts - lastDraw > 33) { lastDraw = ts; drawScope(); } raf = mode === 'live' ? requestAnimationFrame(frame) : 0; }
+
+/* ---------- live mic ---------- */
+const isLocal = () => !/^https:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+async function startLive() {
+  $('mic').hidden = true;
+  if (isLocal()) { micFail('micLocal'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { micFail('micNoApi'); return; }
+  status('stReq');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (err) {
+    if (err && err.name === 'NotAllowedError') micFail('micDenied'); else micFail('micErr', { e: (err && err.name) || '?' });
+    return;
+  }
+  // preferred: raw samples straight from the microphone (Chrome / Android), no audio-clock bridging
+  pipe = '';
+  if (window.MediaStreamTrackProcessor) { try { await startDirect(stream.getAudioTracks()[0]); pipe = 'pipeDirect'; } catch (e) { reader = null; eng = null; } }
+  if (!pipe) try {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    await ctx.resume();
+    eng = newEngine(ctx.sampleRate); pipe = 'pipeWA';
+    const src = ctx.createMediaStreamSource(stream), sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
+    try {
+      const url = URL.createObjectURL(new Blob([WSRC], { type: 'application/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      node = new AudioWorkletNode(ctx, 'cap');
+      node.port.onmessage = e => eng && eng.process(e.data);
+    } catch (e) {
+      node = ctx.createScriptProcessor(4096, 1, 1);
+      node.onaudioprocess = ev => eng && eng.process(new Float32Array(ev.inputBuffer.getChannelData(0)));
+    }
+    src.connect(node); node.connect(sink);
+  } catch (e) { stopLive(); micFail('micAudio'); return; }
+  mode = 'live'; last = lastTape = null; lastSeg = [];
+  $('go').textContent = t('stop'); $('go').classList.add('on');
+  status('stListen', { sr: nf(eng.fs), pipe: t(pipe) });
+  try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  clearInterval(timer); timer = setInterval(analyzeNow, 400);
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+}
+let lastTs = null, lastDur = 0;
+function feed(ad) {
+  const n = ad.numberOfFrames, sr = ad.sampleRate, buf = new Float32Array(n);
+  try { ad.copyTo(buf, { planeIndex: 0, format: 'f32-planar' }); }
+  catch (e) {
+    const ch = ad.numberOfChannels, fmt = ad.format || '';
+    if (fmt.startsWith('s16')) { const tb = new Int16Array(fmt === 's16' ? n * ch : n); ad.copyTo(tb, { planeIndex: 0 }); const st = fmt === 's16' ? ch : 1; for (let i = 0; i < n; i++) buf[i] = tb[i * st] / 32768; }
+    else if (fmt === 'f32') { const tb = new Float32Array(n * ch); ad.copyTo(tb, { planeIndex: 0 }); for (let i = 0; i < n; i++) buf[i] = tb[i * ch]; }
+    else { ad.close(); throw e; }
+  }
+  if (lastTs != null && eng) { const gap = (ad.timestamp - lastTs) / 1e6 - lastDur; if (gap > 0.05 && gap < 5) eng.process(new Float32Array(Math.round(gap * sr))); }
+  lastTs = ad.timestamp; lastDur = n / sr;
+  ad.close();
+  if (eng) eng.process(buf);
+}
+async function startDirect(track) {
+  const proc = new MediaStreamTrackProcessor({ track });
+  reader = proc.readable.getReader(); lastTs = null;
+  const first = await reader.read();
+  if (first.done) throw new Error('no audio');
+  eng = newEngine(first.value.sampleRate);
+  feed(first.value);
+  const rd = reader;
+  (async () => { try { for (;;) { const { value, done } = await rd.read(); if (done) break; feed(value); } } catch (e) {} })();
+}
+function stopLive() {
+  clearInterval(timer); timer = null;
+  try { reader && reader.cancel(); } catch (e) {}
+  reader = null;
+  try { stream && stream.getTracks().forEach(tr => tr.stop()); } catch (e) {}
+  try { node && node.disconnect(); } catch (e) {}
+  try { ctx && ctx.close(); } catch (e) {}
+  try { lock && lock.release(); } catch (e) {}
+  stream = node = ctx = lock = null;
+  if (mode === 'live') { mode = 'idle'; status('stStopped'); }
+  $('go').textContent = t('listen'); $('go').classList.remove('on');
+}
+function micFail(key, p) {
+  micKey = key; micPar = p;
+  $('micwhy').textContent = t(key, p) + (key !== 'micClaude' && window.self !== window.top ? ' ' + t('micClaude') : '');
+  $('mic').hidden = false; status(key === 'micLocal' ? 'stLocal' : 'stMicFail');
+}
+
+/* ---------- file ---------- */
+async function openFile(f) {
+  if (!f) return;
+  stopLive();
+  status('stReading');
+  let audio;
+  try {
+    const buf = await f.arrayBuffer();
+    const oc = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 48000);
+    audio = await oc.decodeAudioData(buf);
+  } catch (e) { status('stBadFile'); return; }
+  let ch = audio.getChannelData(0);
+  if (audio.numberOfChannels > 1) { const b = audio.getChannelData(1), m = new Float32Array(ch.length); for (let i = 0; i < ch.length; i++) m[i] = (ch[i] + b[i]) / 2; ch = m; }
+  mode = 'file';
+  eng = newEngine(audio.sampleRate);
+  const step = Math.round(audio.sampleRate);
+  for (let k = 0; k < ch.length; k += step) {
+    eng.process(ch.subarray(k, Math.min(ch.length, k + step)));
+    if ((k / step) % 4 === 0) { status('stProc', { p: Math.round(k / ch.length * 100) }); await new Promise(r => setTimeout(r, 0)); }
+  }
+  analyzeNow(); drawScope();
+  if (last) status('stFile', { name: f.name, d: nf(audio.duration, 0), n: last.beats }); else status('stFileNone', { name: f.name, d: nf(audio.duration, 0) });
+}
+
+/* ---------- gear & observed ---------- */
+function gearCalc() {
+  const v = id => Number($(id).value) || 0, d = id => v(id) || NaN, has4 = $('has4').checked;
+  const rev = has4 ? v('gC') / d('p3') * v('g3') / d('p4') * v('g4') / d('pE') : v('gC') / d('p3') * v('g3') / d('pE');
+  const bph = 2 * v('gE') * rev, ok = isFinite(bph) && bph > 0;
+  $('g4').disabled = $('p4').disabled = !has4;
+  $('gRes').textContent = ok ? t('gearRes', { bph: nf(bph, bph % 1 ? 2 : 0), rev: nf(rev, 2) }) : t('fillAll');
+  return ok ? bph : null;
+}
+function obsCalc() {
+  const H = Number($('oH').value), g = (Number($('oM').value) * 60 + Number($('oS').value)) * Number($('oD').value);
+  if (!last || !ready(last)) { $('oRes').textContent = t('obsNeed'); return null; }
+  if (!(H > 0)) { $('oRes').textContent = t('obsHours'); return null; }
+  const f = g / (H * 3600), tg = corrected(last).bph / (1 + f);
+  $('oRes').textContent = t('obsRes', { t: nf(tg, 1), n: nf(corrected(last).bph, 1) });
+  return tg;
+}
+
+/* ---------- journal ---------- */
+const curClock = () => J.clocks.find(c => c.id === S.clock) || null;
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const fmtDate = e => e.ts ? new Date(e.ts).toLocaleString(LOC[S.lang], { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : (e.date || '');
+function renderJ() {
+  $('clk').innerHTML = `<option value="">${esc(t('clkNone'))}</option>` + J.clocks.map(c => `<option value="${esc(c.id)}"${c.id === S.clock ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+  const c = curClock(), es = c ? c.entries.slice().reverse() : [];
+  $('jb').innerHTML = es.map((e, n) => {
+    const prev = es[n + 1], dd = prev && e.dev != null && prev.dev != null ? e.dev - prev.dev : null;
+    return `<tr><td>${esc(fmtDate(e))}</td><td class="r num">${nf(e.bph, 1)}</td><td class="r num">${e.dev == null ? '—' : (e.dev < 0 ? '−' : '+') + nf(Math.abs(e.dev), 0)}${dd == null ? '' : `<br><span class="small mut">Δ ${dd >= 0 ? '+' : '−'}${nf(Math.abs(dd), 0)}</span>`}</td><td class="r num">${nf(e.bePct, 1)} %</td><td>${esc(e.note || '')}</td><td><button data-del="${esc(e.ts)}" aria-label="${esc(t('delRow'))}" style="min-height:36px;padding:0 10px">×</button></td></tr>`;
+  }).join('');
+  document.querySelectorAll('#jb td').forEach(td => td.removeAttribute('data-l'));
+  document.querySelectorAll('.stack td').forEach(td => td.removeAttribute('data-l'));
+  $('jEmpty').hidden = es.length > 0;
+  $('clkDel').disabled = !c; $('clkDel').textContent = t('del'); $('clkDel').dataset.sure = '';
+  $('jx').value = JSON.stringify(J);
+}
+function record() {
+  const c = curClock(), m = $('recMsg');
+  if (!c) { m.textContent = t('needClock'); $('newRow').hidden = false; return; }
+  if (!last || !ready(last)) { m.textContent = t('notReady'); return; }
+  const k = corrected(last), d = new Date();
+  const e = { ts: d.getTime(), bph: k.bph, dev: k.dev, target: S.target, be: last.be, bePct: last.bePct, jit: last.jitter, note: $('note').value.trim(), src: mode };
+  const prev = c.entries[c.entries.length - 1];
+  c.entries.push(e); c.type = S.type; c.target = S.target; saveJ(); renderJ();
+  m.textContent = t('saved') + (prev && prev.dev != null && e.dev != null ? t('savedDelta', { d: fmtDev(e.dev - prev.dev) }) : '');
+}
+
+/* ---------- settings ---------- */
+function loadSettingsUI() {
+  $('win').value = String(S.win); $('sens').value = S.sens; $('hp').value = String(S.hp);
+  $('tolB').value = S.tolB; $('tolP').value = S.tolP; $('ppm').value = S.ppm || 0; $('pitch').value = S.pitch || '';
+}
+
+/* ---------- events ---------- */
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { S.lang = b.dataset.lang; saveS(); applyLang(); });
+$('tBal').onclick = () => setType('balance');
+$('tPen').onclick = () => setType('pendulum');
+$('go').onclick = () => mode === 'live' ? stopLive() : startLive();
+$('openf').onclick = () => $('file').click();
+$('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+const setView = v => { S.view = v; saveS(); $('vRoll').setAttribute('aria-pressed', v === 'roll'); $('vZoom').setAttribute('aria-pressed', v !== 'roll'); $('leg').hidden = v !== 'roll'; drawScope(); };
+$('vRoll').onclick = () => setView('roll');
+$('vZoom').onclick = () => setView('zoom');
+$('presets').onclick = e => { const b = e.target.closest('button'); if (b) setTarget(b.dataset.v); };
+$('suggest').onclick = e => { const b = e.target.closest('button'); if (b) setTarget(b.dataset.v); };
+$('tgt').onchange = e => setTarget(e.target.value);
+$('tgtClr').onclick = () => setTarget(null);
+['gC', 'g3', 'p3', 'g4', 'p4', 'gE', 'pE', 'has4'].forEach(id => $(id).addEventListener('input', gearCalc));
+$('gApply').onclick = () => { const v = gearCalc(); if (v) setTarget(Math.round(v * 100) / 100); };
+['oH', 'oM', 'oS', 'oD'].forEach(id => $(id).addEventListener('input', obsCalc));
+$('oApply').onclick = () => { const v = obsCalc(); if (v) setTarget(Math.round(v * 10) / 10); };
+$('win').onchange = e => { S.win = Number(e.target.value); saveS(); analyzeNow(); };
+$('sens').oninput = e => { S.sens = Number(e.target.value); saveS(); if (eng) eng.setOptions({ sens: S.sens }); };
+$('hp').onchange = e => { S.hp = Number(e.target.value); saveS(); if (eng) eng.setOptions({ hp: S.hp || (S.type === 'balance' ? 1000 : 400) }); };
+['tolB', 'tolP', 'pitch', 'ppm'].forEach(id => { $(id).onchange = e => { S[id] = Number(e.target.value) || (id === 'pitch' ? null : 0); saveS(); analyzeNow(); refresh(); }; });
+$('cal').onclick = () => {
+  const m = $('calMsg');
+  if (!last || !ready(last)) { m.textContent = t('calNeed'); return; }
+  const ppm = (last.P - 1) * 1e6;
+  if (Math.abs(ppm) > 500) { m.textContent = t('calBad'); return; }
+  S.ppm = Math.round(ppm * 10) / 10; saveS(); $('ppm').value = S.ppm;
+  m.textContent = t('calDone', { p: nf(S.ppm, 1), s: nf(Math.abs(S.ppm) * 0.0864, 1) });
+  analyzeNow();
+};
+$('clk').onchange = e => {
+  S.clock = e.target.value || null; saveS();
+  const c = curClock(); if (c) { if (c.type) setType(c.type); setTarget(c.target); }
+  renderJ();
+};
+$('clkNew').onclick = () => { $('newRow').hidden = false; $('clkName').focus(); };
+$('clkSave').onclick = () => {
+  const n = $('clkName').value.trim(); if (!n) { $('clkName').focus(); return; }
+  const c = { id: 'c' + Date.now(), name: n, type: S.type, target: S.target, entries: [] };
+  J.clocks.push(c); S.clock = c.id; saveS(); saveJ(); $('clkName').value = ''; $('newRow').hidden = true; renderJ();
+};
+$('clkDel').onclick = () => {
+  const c = curClock(), b = $('clkDel'); if (!c) return;
+  if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = t('delSure'); return; }
+  J.clocks = J.clocks.filter(x => x !== c); S.clock = null; saveS(); saveJ(); renderJ();
+};
+$('rec').onclick = record;
+$('jb').onclick = e => {
+  const b = e.target.closest('button[data-del]'), c = curClock(); if (!b || !c) return;
+  c.entries = c.entries.filter(x => String(x.ts) !== b.dataset.del); saveJ(); renderJ();
+};
+$('jCopy').onclick = async () => { try { await navigator.clipboard.writeText($('jx').value); $('jMsg').textContent = t('copied'); } catch (e) { $('jx').select(); $('jMsg').textContent = t('selManual'); } };
+$('jLoad').onclick = () => {
+  try { const d = JSON.parse($('jx').value); if (!d || !Array.isArray(d.clocks)) throw 0; J = d; saveJ(); renderJ(); $('jMsg').textContent = t('loaded'); }
+  catch (e) { $('jMsg').textContent = t('loadBad'); }
+};
+const ro = new ResizeObserver(() => { drawScope(); drawTape(); }); ro.observe($('tape')); ro.observe($('scope'));
+document.addEventListener('visibilitychange', async () => { if (!document.hidden && mode === 'live' && navigator.wakeLock) { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+
+/* ---------- init ---------- */
+loadSettingsUI(); setType(S.type);
+if (isLocal()) { micKey = 'micLocal'; $('mic').hidden = false; stKey = ['stLocal']; }
+else if (window.self !== window.top) { micKey = 'micClaude'; $('mic').hidden = false; stKey = ['stClaude']; }
+applyLang(); setView(S.view === 'zoom' ? 'zoom' : 'roll');
+window.__tg = { get eng() { return eng; }, get last() { return last; } };
+}
+</script>
+</body>
+</html>
