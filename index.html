@@ -47,6 +47,7 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
 .go{background:#fff;color:#1f45a6;border:0;font-weight:700;padding:0 22px;font-size:18px}
 .go.on{background:#ffd9d6;color:#9d1c17}
 .filebtn{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.filebtn.on{background:#ffd27a;color:#2a1d00;border-color:transparent;font-weight:700}
 #status{margin:12px 0 0;font-size:15px;color:#dbe4ff;min-height:1.5em}
 </style>
 <header class="top"><div class="wrap">
@@ -62,6 +63,7 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
       <button id="tBal" aria-pressed="true" data-i="bal">Balance wheel</button><button id="tPen" aria-pressed="false" data-i="pen">Pendulum</button>
     </div>
     <button id="go" class="go">Listen</button>
+    <button id="pz" class="filebtn" hidden data-ia="pauseAria" aria-label="Pause while adjusting the clock">⏸ Pause</button>
     <button id="rst" class="filebtn" hidden data-ia="rstAria" aria-label="Reset the measurement">↺ <span data-i="rst">Reset</span></button>
     <button id="openf" class="filebtn" data-i="openRec">Open recording</button>
     <input id="file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.3gp,.amr" hidden>
@@ -93,6 +95,18 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
 .adv{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--bg);border-left:4px solid var(--steel)}
 .adv.aw{border-color:var(--brass)}.adv.ab{border-color:var(--red)}
 .adv p{margin:0 0 6px}.adv p:last-child{margin:0}
+.q{min-height:32px;min-width:32px;padding:0 8px;border-radius:16px;border:1px solid var(--line);background:var(--bg);color:var(--steel);font-weight:700;font-size:15px;vertical-align:middle;margin-left:6px}
+.q[aria-expanded=true]{background:var(--steel);color:#fff;border-color:transparent}
+.xp{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:15px}
+.xp p{margin:0 0 8px}.xp p:last-child{margin:0}.xp b.h{display:block;font-size:16px;margin-bottom:6px}.xp i{font-style:normal;font-weight:700;color:var(--mut)}
+.scr .xp{background:#12224a;border-color:#22346a;color:#dfe8ff}.scr .xp i{color:#aab9da}.scr .q{background:transparent;color:#a9c8ff;border-color:#33477a}
+button.st{display:block;width:100%;text-align:left;border:1px solid transparent;min-height:0;padding:10px 12px;border-radius:12px;background:var(--bg);font:inherit;color:inherit}
+button.st[aria-expanded=true]{border-color:var(--steel)}
+.st .k::after{content:" ⓘ";color:var(--steel)}
+.tgtTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;font-size:15px}
+.tgtTop label{color:var(--mut)}.tgtTop select{max-width:100%}
+.sugb{min-height:38px;padding:0 12px;background:var(--bg);border-color:var(--steel);color:var(--steel);font-weight:500;font-size:15px}
+#cmp{margin-top:8px;font-size:16px;font-weight:500}
 </style>
 <main class="wrap">
   <div id="mic" class="mic" hidden>
@@ -102,19 +116,23 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
   </div>
   <div class="main">
     <section class="card" aria-labelledby="hRead">
-      <h2 id="hRead" data-i="hRead">Daily rate</h2>
+      <h2 id="hRead"><span data-i="hRead">Daily rate</span><button class="q" data-x="rate" data-p="xpRate" data-ia="xAria" aria-expanded="false">ⓘ</button></h2>
+      <div class="xp" id="xpRate" hidden></div>
       <div class="big"><span id="bigv" class="num">—</span><span id="bigu"></span></div>
       <div id="bigl" class="mut"></div>
+      <div id="cmp" hidden></div>
+      <div class="tgtTop"><label for="tgtSel" data-i="hTgt">Target rate</label><select id="tgtSel"></select><span id="tgtSug"></span></div>
       <div class="gauge" aria-hidden="true"><div class="tz" id="tz"></div><div class="c"></div><div class="m" id="gm" style="left:50%"></div></div>
       <div class="gl" aria-hidden="true"><span style="left:0%;transform:none" data-i="g10m">−10 min</span><span style="left:23.3%">−1</span><span style="left:50%">0</span><span style="left:76.7%">+1</span><span style="left:100%;transform:translateX(-100%)" data-i="g10p">+10 min</span></div>
       <div class="stats">
-        <div class="st"><div class="k" data-i="kBph">Rate, beats/h</div><div class="v num" id="sBph">—</div></div>
-        <div class="st"><div class="k" data-i="kPer">Beat period</div><div class="v num" id="sPer">—</div></div>
-        <div class="st"><div class="k" data-i="kBe">Tick‑tock (beat error)</div><div class="v num" id="sBe">—</div></div>
-        <div class="st"><div class="k" data-i="kJit">Beat scatter</div><div class="v num" id="sJit">—</div></div>
-        <div class="st"><div class="k" data-i="kSeg">Stability (10‑s segments)</div><div class="v num" id="sSeg">—</div></div>
-        <div class="st"><div class="k" data-i="kCnt">Beats accepted</div><div class="v num" id="sCnt">—</div></div>
+        <button class="st" data-x="bph" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kBph">Rate, beats/h</div><div class="v num" id="sBph">—</div></button>
+        <button class="st" data-x="per" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kPer">Beat period</div><div class="v num" id="sPer">—</div></button>
+        <button class="st" data-x="be" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kBe">Tick‑tock (beat error)</div><div class="v num" id="sBe">—</div></button>
+        <button class="st" data-x="jit" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kJit">Beat scatter</div><div class="v num" id="sJit">—</div></button>
+        <button class="st" data-x="seg" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kSeg">Stability (10‑s segments)</div><div class="v num" id="sSeg">—</div></button>
+        <button class="st" data-x="cnt" data-p="xpStats" aria-expanded="false"><div class="k" data-i="kCnt">Beats accepted</div><div class="v num" id="sCnt">—</div></button>
       </div>
+      <div class="xp" id="xpStats" hidden></div>
       <div class="lamps"><span class="lamp a" id="la"></span><span data-i="tick">tick</span><span class="lamp b" id="lb"></span><span data-i="tock">tock</span><span id="lpm" class="num" style="margin-left:auto"></span></div>
       <div class="adv" id="adv"></div>
     </section>
@@ -132,7 +150,10 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
 .legend{font-size:14px;color:#aab9da;margin-top:8px}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 6px 0 10px}
 .tape{margin-top:18px}
-.tape .fig{height:230px;background:var(--bg);border-radius:12px}
+.tape .fig{height:240px;background:var(--bg);border-radius:12px}
+.tog{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tog button{border:0;background:transparent;min-height:38px;padding:0 12px}
+.tog button[aria-pressed=true]{background:var(--steel);color:#fff;font-weight:700}
 </style>
     <section aria-labelledby="hScope">
       <div class="scr">
@@ -140,15 +161,21 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
           <div class="seg2" role="group" data-ia="viewGroup" aria-label="View"><button id="vRoll" aria-pressed="true" data-i="vRoll">Stream</button><button id="vZoom" aria-pressed="false" data-i="vZoom">Beat close-up</button></div>
         </div>
         <div class="fig"><canvas id="scope"></canvas></div>
-        <div class="snr"><span data-i="snr">Signal/noise</span><div class="bar"><i id="snrb"></i></div><b id="snrv" class="num">—</b></div>
+        <div class="snr"><span data-i="snr">Signal/noise</span><button class="q" data-x="snr" data-p="xpSnr" data-ia="xAria" aria-expanded="false" style="margin-left:0">ⓘ</button><div class="bar"><i id="snrb"></i></div><b id="snrv" class="num">—</b></div>
+        <div class="xp" id="xpSnr" hidden></div>
         <div class="legend" id="leg"><i style="background:#a9c8ff"></i><span data-i="lgSig">signal</span><i style="background:#ffd27a"></i><span data-i="lgEnv">envelope</span><i style="background:#ff8a80"></i><span data-i="lgThr">trigger threshold</span></div>
         <p class="small" style="margin:8px 0 0;color:#aab9da" data-i="scopeHint"></p>
       </div>
       <div class="card tape">
-        <h2 data-i="hTape">Beat tape</h2>
-        <p class="small mut" style="margin:4px 0 0" data-i="tapeHint"></p>
+        <h2><span data-i="hTape">Beat tape</span><button class="q" data-x="tape" data-p="xpTape" data-ia="xAria" aria-expanded="false">ⓘ</button></h2>
+        <div class="xp" id="xpTape" hidden></div>
+        <div class="row" style="margin-top:8px">
+          <div class="tog" role="group" data-ia="tapeViewL" aria-label="Tape view"><button id="tvB" aria-pressed="true" data-i="tvBeats">Beats</button><button id="tvR" aria-pressed="false" data-i="tvRate">Rate over time</button></div>
+          <label><span data-i="tapeWinL">Window</span><select id="tapeWin" style="width:8em"></select></label>
+        </div>
+        <p class="small mut" style="margin:8px 0 0" id="tapeHint"></p>
         <div class="fig"><canvas id="tape"></canvas></div>
-        <div class="small mut" style="margin-top:6px"><span style="color:var(--steel)">●</span> <span data-i="tick">tick</span> &nbsp; <span style="color:var(--brass)">●</span> <span data-i="tock">tock</span> &nbsp; ○ <span data-i="discarded">discarded</span></div>
+        <div class="small mut" style="margin-top:6px" id="tapeLeg"><span style="color:var(--steel)">●</span> <span data-i="tick">tick</span> &nbsp; <span style="color:var(--brass)">●</span> <span data-i="tock">tock</span> &nbsp; ○ <span data-i="discarded">discarded</span></div>
       </div>
     </section>
   </div>
@@ -178,7 +205,8 @@ textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,Menlo,monospace;
 </style>
 <section class="wrap lower">
   <div class="card" aria-labelledby="hTgt">
-    <h2 id="hTgt" data-i="hTgt">Target rate</h2>
+    <h2 id="hTgt"><span data-i="hTgt">Target rate</span><button class="q" data-x="tgt" data-p="xpTgt" data-ia="xAria" aria-expanded="false">ⓘ</button></h2>
+    <div class="xp" id="xpTgt" hidden></div>
     <p class="small mut" style="margin:6px 0 0" data-i="tgtHint"></p>
     <div class="row">
       <label><span data-i="tgtLabel">Beats/h (vibrations per hour)</span><input id="tgt" type="number" inputmode="decimal" min="300" max="60000" step="any" data-ip="tgtPh"></label>
@@ -263,6 +291,7 @@ textarea{width:100%;min-height:110px;font:14px/1.4 ui-monospace,Menlo,monospace;
     <h2 id="hHelp" data-i="hHelp">How to use</h2>
     <ol><li data-ih="h1"></li><li data-ih="h2"></li><li data-ih="h3"></li><li data-ih="h4"></li><li data-ih="h5"></li><li data-ih="h6"></li></ol>
     <p class="small mut" data-i="helpNote"></p>
+    <details id="gloss"><summary data-i="glossSum">What the numbers mean</summary><div id="glossBody"></div></details>
   </div>
 </section>
 
@@ -306,13 +335,14 @@ const TG = (() => {
   }
 
   class Engine {
-    constructor(fs, opt = {}) { this.fs = fs; this.opt = {}; this.onTick = null; this.setOptions(opt); this.reset(); }
+    constructor(fs, opt = {}) { this.fs = fs; this.opt = {}; this.onTick = null; this.detect = true; this.setOptions(opt); this.reset(); }
 
     setOptions(o) {
       Object.assign(this.opt, o);
       const op = this.opt;
       op.type = op.type || 'balance';
       op.sens = op.sens || 1;
+      op.keepSec = op.keepSec || 200; // how long beats are kept for analysis
       const hp = op.hp || (op.type === 'balance' ? 1000 : 400);
       this.co = hpCoef(this.fs, hp);
       this.lpA = 1 - Math.exp(-1 / (0.0004 * this.fs));
@@ -336,6 +366,14 @@ const TG = (() => {
     }
 
     get time() { return this.i / this.fs; }
+
+    prune() {
+      const lim = this.time - this.opt.keepSec, tk = this.ticks;
+      let lo = 0, hi = tk.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (tk[m].t < lim) lo = m + 1; else hi = m; }
+      if (tk.length - lo > 300000) lo = tk.length - 300000;
+      if (lo > 0) tk.splice(0, lo);
+    }
 
     process(buf) {
       const co = this.co, z = this.z, lpA = this.lpA, D = this.D;
@@ -372,7 +410,7 @@ const TG = (() => {
           thrLow = Math.min(thr, Math.max(this.floor * 3, this.floor + 0.12 * (this.hold - this.floor) / this.opt.sens));
           this.thrLow = thrLow;
         }
-        if (this.dN < 150) continue; // settle ~0.3 s
+        if (this.dN < 150 || !this.detect) continue; // settle ~0.3 s; paused = no detection
         // tick capture
         if (this.cap) {
           if (s > this.capMax) { this.capMax = s; this.capIdx = i; }
@@ -380,7 +418,7 @@ const TG = (() => {
             this.cap = false;
             const t = this.capIdx / this.fs, amp = this.capMax;
             this.ticks.push({ t, amp, idx: this.capIdx }); this.lastTick = this.capIdx;
-            if (this.ticks.length > 4000) this.ticks.splice(0, 1000);
+            if ((this.ticks.length & 511) === 0) this.prune();
             this.peakAvg = this.peakAvg ? this.peakAvg * 0.85 + amp * 0.15 : amp;
             if (this.onTick) this.onTick(t, amp);
           }
@@ -389,7 +427,7 @@ const TG = (() => {
         }
       }
       this.s = s; this.i = i;
-      if (this.time - this.lastAc > (this.Pac ? 4 : 1) && this.dN > this.dfs * 3) { this.lastAc = this.time; this.estimatePeriod(); }
+      if (this.detect && this.time - this.lastAc > (this.Pac ? 4 : 1) && this.dN > this.dfs * 3) { this.lastAc = this.time; this.estimatePeriod(); }
     }
 
     estimatePeriod() {
@@ -674,14 +712,99 @@ const D = {
   calNeed: [`First listen to the quartz clock for 1–2 minutes (or open its recording).`, `Сначала послушайте кварцевые часы 1–2 минуты (или откройте их запись).`, `Mai întâi ascultați ceasul cu quarț 1–2 minute (sau deschideți înregistrarea lui).`],
   calBad: [`This doesn't look like a quartz clock with 1 beat per second. Calibration unchanged.`, `Это не похоже на кварцевые часы с 1 ударом в секунду. Калибровка не изменена.`, `Nu pare un ceas cu quarț cu o bătaie pe secundă. Calibrarea nu s-a schimbat.`],
   calDone: [`Done: correction {p} ppm (≈ {s} s/day). It applies to all measurements.`, `Готово: поправка {p} ppm (≈ {s} с/сут). Она учитывается во всех замерах.`, `Gata: corecție {p} ppm (≈ {s} s/zi). Se aplică tuturor măsurătorilor.`],
+  tgtNotSet: [`— not set —`, `— не задана —`, `— nesetată —`],
+  tgtCustom: [`{v} (custom)`, `{v} (своя)`, `{v} (personalizată)`],
+  tgtOther: [`Other / calculate…`, `Другая / рассчитать…`, `Alta / calculează…`],
+  sugShort: [`Looks like {v} — use it`, `Похоже на {v} — выбрать`, `Pare {v} — folosește`],
+  pause: [`⏸ Pause`, `⏸ Пауза`, `⏸ Pauză`], resume: [`▶ Resume`, `▶ Продолжить`, `▶ Continuă`],
+  pauseAria: [`Pause while adjusting the clock`, `Пауза на время регулировки`, `Pauză în timpul reglajului`],
+  stPaused: [`Paused — adjust the clock, then tap “Resume”. Noise is ignored.`, `Пауза — регулируйте часы, затем нажмите «Продолжить». Шум сейчас не учитывается.`, `Pauză — reglați ceasul, apoi apăsați „Continuă”. Zgomotul este ignorat acum.`],
+  stResumed: [`New measurement after adjustment · {sr} Hz · {pipe}`, `Новый замер после регулировки · {sr} Гц · {pipe}`, `Măsurătoare nouă după reglaj · {sr} Hz · {pipe}`],
+  pausedL: [`Paused — showing the reading from before the pause`, `Пауза — показан замер до паузы`, `Pauză — se afișează măsurătoarea dinainte de pauză`],
+  advPaused: [`<b>Paused.</b> Adjust the clock now — screwdriver noise and breathing are ignored. When you're done, tap <b>“▶ Resume”</b>: a fresh measurement starts and is compared with the reading before the pause.`, `<b>Пауза.</b> Регулируйте часы — шум отвёртки и дыхание не учитываются. Когда закончите, нажмите <b>«▶ Продолжить»</b>: начнётся новый замер, и его сравнят с замером до паузы.`, `<b>Pauză.</b> Reglați ceasul acum — zgomotul șurubelniței și respirația sunt ignorate. Când terminați, apăsați <b>„▶ Continuă”</b>: începe o măsurătoare nouă, comparată cu cea dinainte de pauză.`],
+  cmp: [`Before the adjustment: {a}/day → now {b}/day (change {d}/day)`, `До регулировки: {a}/сут → сейчас {b}/сут (изменение {d}/сут)`, `Înainte de reglaj: {a}/zi → acum {b}/zi (schimbare {d}/zi)`],
+  cmpBph: [`Before the adjustment: {a} beats/h → now {b} (change {d}/day)`, `До регулировки: {a} уд/ч → сейчас {b} (изменение {d}/сут)`, `Înainte de reglaj: {a} bătăi/h → acum {b} (schimbare {d}/zi)`],
+  tapeWinL: [`Window`, `Окно`, `Fereastră`], tapeViewL: [`Tape view`, `Вид ленты`, `Vederea benzii`],
+  tvBeats: [`Beats`, `Удары`, `Bătăi`], tvRate: [`Rate over time`, `Ход по времени`, `Mers în timp`],
+  tapeHintBeats: [`Each dot is a beat. Flat horizontal bands mean a steady rate; the gap between the blue and gold bands is the tick‑tock unevenness.`, `Каждая точка — удар. Ровные горизонтальные полосы — стабильный ход; расстояние между синей и золотой — неравномерность тик‑так.`, `Fiecare punct este o bătaie. Benzile orizontale drepte înseamnă mers stabil; distanța dintre banda albastră și cea aurie este neuniformitatea tic‑tac.`],
+  tapeHintRate: [`Daily rate in s/day {ref}, measured in successive {seg} pieces. A flat line means a steady clock; waves and steps show the rate drifting.`, `Суточный ход в с/сут {ref} по последовательным отрезкам по {seg}. Ровная линия — стабильные часы; волны и ступени — ход «плавает».`, `Abaterea zilnică în s/zi {ref}, pe bucăți succesive de {seg}. O linie dreaptă înseamnă ceas stabil; valurile și treptele arată că mersul variază.`],
+  cvVsTgt: [`vs the target`, `от цели`, `față de țintă`], cvVsAvg: [`vs the average rate`, `от среднего хода`, `față de mersul mediu`],
+  cvNeedMore: [`Need at least 2 pieces — wait a little`, `Нужно хотя бы 2 отрезка — подождите`, `Este nevoie de cel puțin 2 bucăți — așteptați puțin`],
+  xWhat: [`What it is`, `Что это`, `Ce este`], xHow: [`How it's measured`, `Как измеряется`, `Cum se măsoară`], xNorm: [`Normal values`, `Норма`, `Valori normale`],
+  xAria: [`Explain`, `Объяснение`, `Explicație`],
+  glossSum: [`What the numbers mean`, `Что означают показатели`, `Ce înseamnă indicatorii`],
   hHelp: [`How to use`, `Как пользоваться`, `Cum se folosește`],
   h1: [`Choose the type: <b>Balance wheel</b> (alarm, desk and carriage clocks) or <b>Pendulum</b> (wall, floor and mantel clocks with a pendulum).`, `Выберите тип: <b>Баланс</b> (будильники, настольные и каретные часы) или <b>Маятник</b> (настенные, напольные, каминные с маятником).`, `Alegeți tipul: <b>Balansier</b> (deșteptătoare, ceasuri de birou și de călătorie) sau <b>Pendul</b> (ceasuri de perete, de podea și de șemineu cu pendul).`],
   h2: [`Tap <b>“Listen”</b> and press the phone's microphone against the case. Use the oscilloscope to find the spot where beats rise clearly above the threshold. Without live mode: record 1–2 minutes with the voice recorder and tap <b>“Open recording”</b>.`, `Нажмите <b>«Слушать»</b> и приложите телефон микрофоном к корпусу. По осциллографу найдите место, где удары чётко выше порога. Без живого режима: запишите 1–2 минуты диктофоном и нажмите <b>«Открыть запись»</b>.`, `Apăsați <b>„Ascultă”</b> și lipiți microfonul telefonului de carcasă. Cu osciloscopul găsiți locul unde bătăile se ridică clar peste prag. Fără modul live: înregistrați 1–2 minute cu reportofonul și apăsați <b>„Deschide înregistrarea”</b>.`],
   h3: [`Set the <b>target rate</b>: from the list, from gear teeth, or from the daily drift.`, `Задайте <b>целевую частоту</b>: из списка, по зубьям колёс или по суточному уходу.`, `Setați <b>frecvența țintă</b>: din listă, după dinții roților sau după abaterea zilnică.`],
-  h4: [`After 20–30 s the <b>daily rate</b> and advice appear. Adjust in small steps and wait for the number to update.`, `Через 20–30 с появится <b>суточный ход</b> и совет. Регулируйте маленькими шагами и ждите, пока число обновится.`, `După 20–30 s apar <b>abaterea zilnică</b> și sfatul. Reglați în pași mici și așteptați actualizarea cifrei.`],
+  h4: [`After 20–30 s the <b>daily rate</b> and advice appear. Before you work on the clock, tap <b>“⏸ Pause”</b> — screwdriver noise is then ignored; afterwards tap <b>“▶ Resume”</b>: a new measurement starts and the change is shown. Adjust in small steps.`, `Через 20–30 с появится <b>суточный ход</b> и совет. Перед регулировкой нажмите <b>«⏸ Пауза»</b> — шум отвёртки не будет учитываться; после неё нажмите <b>«▶ Продолжить»</b>: начнётся новый замер и будет показано изменение. Регулируйте маленькими шагами.`, `După 20–30 s apar <b>abaterea zilnică</b> și sfatul. Înainte de reglaj apăsați <b>„⏸ Pauză”</b> — zgomotul șurubelniței este ignorat; după aceea apăsați <b>„▶ Continuă”</b>: începe o măsurătoare nouă și se arată schimbarea. Reglați în pași mici.`],
   h5: [`For a pendulum to be “in beat”, aim for tick‑tock unevenness below 1 %.`, `Чтобы маятник был «в такте», добивайтесь, чтобы неравномерность тик‑так была меньше 1 %.`, `Pentru ca pendulul să fie „în bătaie”, urmăriți o neuniformitate tic‑tac sub 1 %.`],
   h6: [`Tap <b>“Save measurement”</b> to store the result in the clock's log.`, `Нажмите <b>«Записать замер»</b>, чтобы сохранить результат в журнал часов.`, `Apăsați <b>„Salvează măsurătoarea”</b> pentru a păstra rezultatul în jurnalul ceasului.`],
   helpNote: [`A balance clock's rate changes with position and how far the mainspring is wound — check it in its working position, fully wound, and again a day later. The page does not measure balance amplitude.`, `Ход часов с балансом меняется с положением и заводом пружины — проверяйте в рабочем положении, при полном заводе и через сутки. Амплитуду баланса приложение не измеряет.`, `Mersul ceasurilor cu balansier depinde de poziție și de cât este întors arcul — verificați în poziția de lucru, cu arcul întors complet și din nou după o zi. Pagina nu măsoară amplitudinea balansierului.`],
+};
+
+/* ---------- explanations: title / what / how / normal, each [EN, RU, RO] ---------- */
+const X = {
+  rate: {
+    t: [`Daily rate`, `Суточный ход`, `Abatere zilnică`],
+    w: [`How many seconds or minutes per day the clock would gain (+) or lose (−) if it kept running exactly as it does now.`, `На сколько секунд или минут в сутки часы уйдут вперёд (+) или отстанут (−), если будут идти так же, как сейчас.`, `Cu câte secunde sau minute pe zi ar avansa (+) sau ar rămâne în urmă (−) ceasul dacă ar merge exact ca acum.`],
+    h: [`The measured beat rate is compared with the target rate: (target period ÷ measured period − 1) × 86 400 s. “Measurement precision ±…” is the statistical uncertainty of that figure; the phone's own clock adds about 2–4 s/day unless you calibrate it in Settings.`, `Измеренная частота сравнивается с целевой: (целевой период ÷ измеренный период − 1) × 86 400 с. «Точность замера ±…» — статистическая погрешность этого числа; часы телефона добавляют ещё около 2–4 с/сут, если не сделать калибровку в настройках.`, `Frecvența măsurată se compară cu frecvența țintă: (perioada țintă ÷ perioada măsurată − 1) × 86 400 s. „Precizia măsurării ±…” este incertitudinea statistică a acestei cifre; ceasul telefonului mai adaugă circa 2–4 s/zi dacă nu faceți calibrarea din Setări.`],
+    n: [`Rough guide: alarm clocks within ±1 min/day, good balance clocks within ±30 s/day, pendulum clocks within ±10–20 s/day. Set your own tolerance in Settings; the blue band on the scale shows it.`, `Ориентир: будильники — в пределах ±1 мин/сут, хорошие часы с балансом — ±30 с/сут, маятниковые — ±10–20 с/сут. Свой допуск задаётся в настройках; он показан синей полосой на шкале.`, `Orientativ: deșteptătoare — în ±1 min/zi, ceasuri bune cu balansier — ±30 s/zi, ceasuri cu pendul — ±10–20 s/zi. Toleranța proprie se setează în Setări; banda albastră de pe scală o arată.`],
+  },
+  tgt: {
+    t: [`Target rate`, `Целевая частота`, `Frecvența țintă`],
+    w: [`The number of beats per hour the clock is designed to make. The daily rate is calculated against it.`, `Сколько ударов в час часы должны делать по конструкции. Суточный ход считается относительно неё.`, `Numărul de bătăi pe oră pentru care este construit ceasul. Abaterea zilnică se calculează față de ea.`],
+    h: [`Pick a preset, or calculate it: beats per hour = 2 × escape-wheel teeth × escape-wheel turns per hour; the turns come from the wheel and pinion tooth counts, starting at the center wheel (1 turn per hour). Or work it back from how far the clock drifted over a day against exact time.`, `Выберите из списка или рассчитайте: удары в час = 2 × зубья спускового колеса × обороты спускового колеса в час; обороты находятся по числам зубьев колёс и трибов, начиная с центрального колеса (1 оборот в час). Или по тому, насколько часы ушли за сутки по сравнению с точным временем.`, `Alegeți din listă sau calculați: bătăi pe oră = 2 × dinții roții de evadare × rotațiile roții de evadare pe oră; rotațiile rezultă din numărul de dinți ai roților și pinioanelor, pornind de la roata centrală (o rotație pe oră). Sau din cât a deviat ceasul într-o zi față de ora exactă.`],
+    n: [`If the measured rate is within about 1.5 % of a standard value, the page suggests it — but check it, because many clocks use unusual rates.`, `Если измеренная частота в пределах примерно 1,5 % от стандартной, страница предложит её — но проверьте: у многих часов нестандартная частота.`, `Dacă frecvența măsurată este la circa 1,5 % de o valoare standard, pagina o propune — dar verificați, pentru că multe ceasuri au frecvențe neobișnuite.`],
+  },
+  bph: {
+    t: [`Rate, beats per hour`, `Частота, ударов в час`, `Frecvența, bătăi pe oră`],
+    w: [`How many beats the clock makes per hour. Every tick and every tock counts as one beat (one swing of the balance or pendulum).`, `Сколько ударов часы делают за час. Каждый «тик» и каждый «так» — отдельный удар (одно полуколебание баланса или маятника).`, `Câte bătăi face ceasul într-o oră. Fiecare „tic” și fiecare „tac” se numără ca o bătaie (o semioscilație a balansierului sau a pendulului).`],
+    h: [`A straight line is fitted through the arrival times of all beats in the averaging window (Settings, 30 s by default). Its slope is the average beat period; 3600 ÷ period = beats per hour.`, `Через моменты всех ударов в окне усреднения (настройки, по умолчанию 30 с) проводится прямая. Её наклон — средний период удара; 3600 ÷ период = удары в час.`, `Prin momentele tuturor bătăilor din fereastra de mediere (Setări, implicit 30 s) se trasează o dreaptă. Panta ei este perioada medie a bătăii; 3600 ÷ perioadă = bătăi pe oră.`],
+    n: [`It should match the clock's design rate. Common balance clocks: 14,400, 18,000 or 21,600; a seconds pendulum about 1 m long: 3,600. Use the target calculator if you don't know it.`, `Должна совпадать с расчётной частотой часов. Частые значения для баланса: 14 400, 18 000, 21 600; для секундного маятника длиной около метра — 3 600. Если не знаете — воспользуйтесь расчётом цели.`, `Trebuie să corespundă frecvenței de construcție. Valori uzuale la balansier: 14 400, 18 000, 21 600; la un pendul de secundă de circa un metru: 3 600. Dacă nu o știți, folosiți calculul țintei.`],
+  },
+  per: {
+    t: [`Beat period`, `Период удара`, `Perioada bătăii`],
+    w: [`The average time between two neighbouring beats (tick → tock or tock → tick).`, `Среднее время между двумя соседними ударами («тик» → «так» или «так» → «тик»).`, `Timpul mediu dintre două bătăi vecine („tic” → „tac” sau „tac” → „tic”).`],
+    h: [`Taken from the same straight-line fit as the rate: period = 3600 ÷ beats per hour. For a pendulum it is half of the full swing (there and back).`, `Берётся из той же прямой, что и частота: период = 3600 ÷ удары в час. У маятника это половина полного колебания (туда и обратно).`, `Se obține din aceeași dreaptă ca frecvența: perioada = 3600 ÷ bătăi pe oră. La pendul este jumătate din oscilația completă (dus-întors).`],
+    n: [`Balance clocks: usually 0.17–0.25 s. Pendulum clocks: about 0.3–1 s; a pendulum about 1 m long gives 1 s.`, `Часы с балансом: обычно 0,17–0,25 с. Маятниковые: примерно 0,3–1 с; маятник длиной около метра даёт 1 с.`, `Ceasuri cu balansier: de obicei 0,17–0,25 s. Ceasuri cu pendul: circa 0,3–1 s; un pendul de aproape un metru dă 1 s.`],
+  },
+  be: {
+    t: [`Tick‑tock (beat error)`, `Тик‑так (неравномерность)`, `Tic‑tac (eroare de bătaie)`],
+    w: [`How unequal the tick and the tock are. In a clock that is “in beat”, the gaps tick → tock and tock → tick are equal.`, `Насколько отличаются «тик» и «так». У часов «в такте» промежутки «тик» → «так» и «так» → «тик» равны.`, `Cât de diferite sunt „tic” și „tac”. La un ceas „în bătaie”, intervalele tic → tac și tac → tic sunt egale.`],
+    h: [`Both gaps are measured separately. Beat error = half their difference, shown in milliseconds and as a percentage of the beat period. On the tape it is the distance between the blue and gold bands.`, `Оба промежутка измеряются отдельно. Неравномерность = половина их разницы, в миллисекундах и в процентах от периода удара. На ленте это расстояние между синей и золотой полосами.`, `Ambele intervale se măsoară separat. Eroarea de bătaie = jumătate din diferența lor, în milisecunde și în procente din perioada bătăii. Pe bandă este distanța dintre banda albastră și cea aurie.`],
+    n: [`Under 1 % — in beat (excellent). 1–3 % — acceptable. Over 3 % — worth correcting: on a balance clock turn the hairspring collet or move the stud; on a pendulum clock bend the crutch slightly. It doesn't change the daily rate, but such a clock stops more easily.`, `Меньше 1 % — в такте (отлично). 1–3 % — допустимо. Больше 3 % — стоит поправить: у баланса повернуть колодку волоска или сдвинуть колонку, у маятника слегка подогнуть вилку анкера. На суточный ход это не влияет, но такие часы легче останавливаются.`, `Sub 1 % — în bătaie (excelent). 1–3 % — acceptabil. Peste 3 % — merită corectat: la balansier rotiți virola spiralei sau mutați pitonul, la pendul îndoiți ușor furca. Abaterea zilnică nu se schimbă, dar un astfel de ceas se oprește mai ușor.`],
+  },
+  jit: {
+    t: [`Beat scatter`, `Разброс ударов`, `Dispersia bătăilor`],
+    w: [`How much individual beats wander from a perfectly even rhythm, after the tick‑tock difference is removed.`, `Насколько отдельные удары отклоняются от идеально ровного ритма (без учёта разницы тик‑так).`, `Cât se abat bătăile individuale de la un ritm perfect uniform, după eliminarea diferenței tic‑tac.`],
+    h: [`The root-mean-square distance of each beat from the fitted straight line, in milliseconds. Beats far off the line (noise) are discarded first and shown as hollow dots on the tape.`, `Среднеквадратичное отклонение каждого удара от проведённой прямой, в миллисекундах. Удары, сильно выпадающие из ряда (шум), сначала отбрасываются и показываются на ленте пустыми кружками.`, `Abaterea pătratică medie a fiecărei bătăi față de dreapta trasată, în milisecunde. Bătăile foarte depărtate de dreaptă (zgomot) sunt eliminate mai întâi și apar pe bandă ca cercuri goale.`],
+    n: [`Under 1 ms — very clean. 1–3 ms — normal for old clocks. Over 5 ms — noise or poor phone placement, or a mechanical problem (worn pivots, dirty train, low amplitude).`, `Меньше 1 мс — очень чисто. 1–3 мс — обычно для старых часов. Больше 5 мс — шум или неудачное положение телефона, либо механика (износ опор, грязная передача, малая амплитуда).`, `Sub 1 ms — foarte curat. 1–3 ms — normal la ceasuri vechi. Peste 5 ms — zgomot sau telefon prost poziționat, ori o problemă mecanică (pivoți uzați, angrenaj murdar, amplitudine mică).`],
+  },
+  seg: {
+    t: [`Stability (10‑s segments)`, `Стабильность (10‑с отрезки)`, `Stabilitate (segmente de 10 s)`],
+    w: [`How much the rate itself changes from moment to moment.`, `Насколько сам ход меняется от момента к моменту.`, `Cât se schimbă mersul însuși de la un moment la altul.`],
+    h: [`The last minute is cut into 10‑second pieces, the rate of each piece is measured, and half the range between the fastest and the slowest piece is shown in s/day. The tape's “Rate over time” view shows the same thing over up to 3 hours.`, `Последняя минута делится на 10‑секундные отрезки, для каждого измеряется ход, и половина разброса между самым быстрым и самым медленным отрезком показывается в с/сут. Режим ленты «Ход по времени» показывает то же самое за период до 3 часов.`, `Ultimul minut se împarte în bucăți de 10 secunde, se măsoară mersul fiecăreia și se afișează jumătate din diferența dintre cea mai rapidă și cea mai lentă, în s/zi. Vederea „Mers în timp” a benzii arată același lucru pe până la 3 ore.`],
+    n: [`Under ±10 s/day — very steady. ±10–30 s/day — typical of old alarm and balance clocks. Over ±60 s/day — look for a cause: worn or eccentric wheels, dirty oil, low amplitude. If the rate swings with a regular period (for example once a minute), one particular wheel is usually responsible.`, `До ±10 с/сут — очень стабильно. ±10–30 с/сут — обычно для старых будильников и часов с балансом. Больше ±60 с/сут — стоит искать причину: износ или биение колёс, грязное масло, малая амплитуда. Если ход колеблется с постоянным периодом (например, раз в минуту), обычно виновато одно определённое колесо.`, `Sub ±10 s/zi — foarte stabil. ±10–30 s/zi — tipic pentru deșteptătoare și ceasuri vechi cu balansier. Peste ±60 s/zi — căutați cauza: roți uzate sau excentrice, ulei murdar, amplitudine mică. Dacă mersul variază cu o perioadă regulată (de exemplu o dată pe minut), de obicei e de vină o anumită roată.`],
+  },
+  cnt: {
+    t: [`Beats accepted`, `Принято ударов`, `Bătăi acceptate`],
+    w: [`How many beats were heard and used, out of how many the rhythm says should have happened in the averaging window.`, `Сколько ударов услышано и использовано из того числа, которое должно было прозвучать за окно усреднения.`, `Câte bătăi au fost auzite și folosite, din câte ar fi trebuit să fie conform ritmului în fereastra de mediere.`],
+    h: [`Each detected beat is placed on the expected rhythm; gaps count as missed beats, and beats far off the rhythm are rejected as noise.`, `Каждый найденный удар ставится на ожидаемый ритм; пропуски считаются потерянными ударами, а удары далеко от ритма отбрасываются как шум.`, `Fiecare bătaie detectată este așezată pe ritmul așteptat; golurile se numără ca bătăi pierdute, iar bătăile departe de ritm sunt eliminate ca zgomot.`],
+    n: [`Over 90 % is good. Lower means quiet beats or noise — move the phone or tap “↺ Reset”.`, `Больше 90 % — хорошо. Меньше — тихие удары или шум: передвиньте телефон или нажмите «↺ Сбросить».`, `Peste 90 % e bine. Mai puțin înseamnă bătăi slabe sau zgomot — mutați telefonul sau apăsați „↺ Resetează”.`],
+  },
+  snr: {
+    t: [`Signal/noise`, `Сигнал/шум`, `Semnal/zgomot`],
+    w: [`How much louder the beats are than the background sound.`, `Насколько удары громче фонового звука.`, `Cu cât sunt bătăile mai puternice decât zgomotul de fond.`],
+    h: [`The average loudness of detected beats is divided by the quiet level between beats and expressed in decibels, after a filter that removes low hum.`, `Средняя громкость найденных ударов делится на уровень тишины между ними и выражается в децибелах (после фильтра, убирающего низкий гул).`, `Intensitatea medie a bătăilor detectate se împarte la nivelul de liniște dintre ele și se exprimă în decibeli (după un filtru care elimină bâzâitul de joasă frecvență).`],
+    n: [`24 dB or more — excellent; 14–24 — good; 8–14 — weak, readings may jump; below 8 — the beats are barely heard: move the phone.`, `24 дБ и больше — отлично; 14–24 — хорошо; 8–14 — слабо, показания могут скакать; меньше 8 — удары почти не слышны: передвиньте телефон.`, `24 dB sau mai mult — excelent; 14–24 — bun; 8–14 — slab, valorile pot sări; sub 8 — bătăile abia se aud: mutați telefonul.`],
+  },
+  tape: {
+    t: [`Beat tape`, `Лента ударов`, `Banda bătăilor`],
+    w: [`A picture of every beat over the chosen window (60 s to 3 h) — like the paper tape of a timegrapher.`, `Картина каждого удара за выбранное окно (от 60 с до 3 ч) — как бумажная лента прибора для проверки часов.`, `Imaginea fiecărei bătăi în fereastra aleasă (de la 60 s la 3 h) — ca banda de hârtie a unui timegrapher.`],
+    h: [`“Beats”: each dot is one beat; up = it came later, down = earlier, compared with an even rhythm at the window's average rate. Blue = tick, gold = tock, hollow = rejected as noise. “Rate over time”: the window is cut into pieces and the daily rate of each piece is plotted.`, `«Удары»: каждая точка — один удар; выше — пришёл позже, ниже — раньше, по сравнению с ровным ритмом при средней частоте окна. Синие — «тик», золотые — «так», пустые — отброшены как шум. «Ход по времени»: окно делится на отрезки, и для каждого рисуется суточный ход.`, `„Bătăi”: fiecare punct este o bătaie; mai sus = a venit mai târziu, mai jos = mai devreme, față de un ritm uniform la frecvența medie a ferestrei. Albastru = tic, auriu = tac, gol = eliminat ca zgomot. „Mers în timp”: fereastra se împarte în bucăți și se desenează abaterea zilnică a fiecăreia.`],
+    n: [`Two flat, thin, parallel bands — a steady clock. Curving or wavy bands, or a wavy “Rate over time” line, mean the rate changes; bands far apart — out of beat; scattered dots — noise. For long windows keep the phone and clock still and the screen on.`, `Две ровные тонкие параллельные полосы — стабильные часы. Изогнутые или волнистые полосы, или волнистая линия «Хода по времени» — ход меняется; полосы далеко друг от друга — не в такте; рассыпанные точки — шум. Для длинных окон не трогайте телефон и часы и не выключайте экран.`, `Două benzi drepte, subțiri și paralele — ceas stabil. Benzi curbe sau ondulate, ori o linie „Mers în timp” ondulată — mersul se schimbă; benzi depărtate — nu e în bătaie; puncte împrăștiate — zgomot. Pentru ferestre lungi nu mișcați telefonul și ceasul și lăsați ecranul pornit.`],
+  },
 };
 const LANGS = ['en', 'ru', 'ro'], LOC = { en: 'en-US', ru: 'ru-RU', ro: 'ro-RO' };
 
@@ -690,10 +813,13 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('tg.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('tg.' + k, JSON.stringify(v)); } catch (e) {} },
 };
-const S = Object.assign({ lang: 'en', type: 'balance', target: null, win: 30, sens: 1, hp: 0, ppm: 0, tolB: 60, tolP: 20, pitch: null, clock: null, view: 'roll' }, store.get('settings', {}));
+const S = Object.assign({ lang: 'en', type: 'balance', target: null, win: 30, sens: 1, hp: 0, ppm: 0, tolB: 60, tolP: 20, pitch: null, clock: null, view: 'roll', tapeWin: 60, tapeView: 'beats' }, store.get('settings', {}));
+const TAPE_WINS = [60, 180, 300, 600, 900, 1800, 3600, 10800];
+if (!TAPE_WINS.includes(Number(S.tapeWin))) S.tapeWin = 60;
 if (!LANGS.includes(S.lang)) S.lang = 'en';
 const saveS = () => store.set('settings', S);
 const t = (k, p) => { const e = D[k]; let s = e ? (e[LANGS.indexOf(S.lang)] ?? e[0]) : k; if (p) for (const q in p) s = s.split('{' + q + '}').join(p[q]); return s; };
+const xHtml = k => { const x = X[k], L = LANGS.indexOf(S.lang); return `<b class="h">${x.t[L]}</b><p><i>${t('xWhat')}:</i> ${x.w[L]}</p><p><i>${t('xHow')}:</i> ${x.h[L]}</p><p><i>${t('xNorm')}:</i> ${x.n[L]}</p>`; };
 const nf = (v, d = 0) => Number(v).toLocaleString(LOC[S.lang], { minimumFractionDigits: d, maximumFractionDigits: d });
 let J = store.get('journal', { clocks: [] });
 if (!J || !Array.isArray(J.clocks)) J = { clocks: [] };
@@ -708,14 +834,16 @@ const WSRC = "class Cap extends AudioWorkletProcessor{constructor(){super();this
 let eng = null, mode = 'idle', ctx = null, stream = null, node = null, lock = null, timer = null, raf = 0, reader = null, pipe = '';
 let last = null, lastTape = null, lastSeg = [], par = 0, lastTickT = -1;
 let scopeScale = 1e-3, stKey = ['stInit'], micKey = null, micPar = null;
+let paused = false, before = null, lastTapeAt = 0, lastSug = null;
 
 const status = (k, p) => { stKey = [k, p]; $('status').textContent = t(k, p); };
 const Pnow = () => eng && (eng.Pfit || eng.Pac);
 const ppmK = () => 1 + (Number(S.ppm) || 0) * 1e-6;
 const tol = () => Number(S.type === 'balance' ? S.tolB : S.tolP) || 30;
 
-function newEngine(fs) {
-  const e = new TG.Engine(fs, { type: S.type, sens: S.sens, hp: S.hp || undefined });
+const keepSec = () => Math.max(Number(S.tapeWin), 120) + 60;
+function newEngine(fs, isFile) {
+  const e = new TG.Engine(fs, { type: S.type, sens: S.sens, hp: S.hp || undefined, keepSec: isFile ? 1e9 : keepSec() });
   par = 0; lastTickT = -1;
   e.onTick = tt => {
     const P = e.Pfit || e.Pac;
@@ -738,6 +866,10 @@ function applyLang() {
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === S.lang));
   ['10', '20', '30', '60', '120'].forEach(v => { const o = $('win').querySelector(`option[value="${v}"]`); if (o) o.textContent = `${v} ${t('uS')}`; });
   $('go').textContent = mode === 'live' ? t('stop') : t('listen');
+  $('pz').textContent = t(paused ? 'resume' : 'pause');
+  $('tapeWin').innerHTML = TAPE_WINS.map(v => `<option value="${v}"${v === Number(S.tapeWin) ? ' selected' : ''}>${fmtDur(v)}</option>`).join('');
+  document.querySelectorAll('.xp:not([hidden])').forEach(el => { if (el.dataset.k) el.innerHTML = xHtml(el.dataset.k); });
+  $('glossBody').innerHTML = ['rate', 'tgt', 'bph', 'per', 'be', 'jit', 'seg', 'cnt', 'snr', 'tape'].map(k => `<div class="xp">${xHtml(k)}</div>`).join('');
   $('status').textContent = t(stKey[0], stKey[1]);
   if (micKey) $('micwhy').textContent = t(micKey, micPar) + (micKey !== 'micClaude' && window.self !== window.top ? ' ' + t('micClaude') : '');
   $('calMsg').textContent = t('calHint');
@@ -752,6 +884,7 @@ function fmtDev(d) {
   if (a >= 120) { const m = Math.floor(a / 60), r = Math.round(a - m * 60); return `${s}${m} ${t('uMin')} ${r} ${t('uS')}`; }
   return s + nf(a, a < 10 ? 1 : 0) + ' ' + t('uS');
 }
+const fmtDur = v => v < 120 ? `${v} ${t('uS')}` : v < 3600 ? `${v / 60} ${t('uMin')}` : `${v / 3600} ${t('uH')}`;
 const fmtMs = v => nf(v * 1e3, v < 0.01 ? 2 : 1) + ' ' + t('uMs');
 const gaugePos = d => 50 + 50 * Math.sign(d) * Math.min(1, Math.log10(1 + Math.abs(d) / 5) / Math.log10(1 + 600 / 5));
 
@@ -768,6 +901,15 @@ function renderPresets() {
     return `<button data-v="${v}" class="${Number(S.target) === v ? 'sel' : ''}">${nf(v)}${lab ? ' <span class="mut small">' + lab + '</span>' : ''}</button>`;
   }).join('');
   $('tgt').value = S.target || '';
+  renderTgtTop();
+}
+function renderTgtTop() {
+  const cur = Number(S.target) || 0, pres = PRE[S.type].map(([v]) => v);
+  let o = `<option value="">${esc(t('tgtNotSet'))}</option>` + pres.map(v => `<option value="${v}"${v === cur ? ' selected' : ''}>${nf(v)} ${t('uBph')}</option>`).join('');
+  if (cur && !pres.includes(cur)) o += `<option value="${cur}" selected>${esc(t('tgtCustom', { v: nf(cur, cur % 1 ? 1 : 0) }))}</option>`;
+  o += `<option value="other">${esc(t('tgtOther'))}</option>`;
+  $('tgtSel').innerHTML = o; if (!cur) $('tgtSel').value = '';
+  $('tgtSug').innerHTML = !cur && lastSug ? `<button class="sugb" data-v="${lastSug.v}">${esc(t('sugShort', { v: nf(lastSug.v) }))}</button>` : '';
 }
 function setTarget(v) {
   v = Number(v);
@@ -789,6 +931,7 @@ function refresh() {
   const tp = gaugePos(tol()) - 50;
   $('tz').style.left = (50 - tp) + '%'; $('tz').style.width = (2 * tp) + '%';
   if (!eng || !r) {
+    $('cmp').hidden = true;
     bigv.textContent = '—'; bigu.textContent = ''; $('gm').style.left = '50%';
     bigl.textContent = !eng ? t('waiting') : Pnow() ? t('rhythmFound') : (mode === 'live' ? t('searching') : t('noBeats'));
     advice(null); suggest(null); return;
@@ -818,6 +961,14 @@ function refresh() {
     bigl.className = ok ? (within ? 'ok' : 'bad') : 'mut';
     $('gm').style.left = gaugePos(c.dev) + '%';
   }
+  if (paused) { bigl.textContent = t('pausedL'); bigl.className = 'warn'; }
+  const cm = $('cmp');
+  cm.hidden = true;
+  if (before && !paused && ok && mode === 'live') {
+    cm.hidden = false;
+    if (c.dev != null && before.dev != null) cm.textContent = t('cmp', { a: fmtDev(before.dev), b: fmtDev(c.dev), d: fmtDev(c.dev - before.dev) });
+    else cm.textContent = t('cmpBph', { a: nf(before.bph, 1), b: nf(c.bph, 1), d: fmtDev((c.bph / before.bph - 1) * 86400) });
+  }
   advice(r, c, ok);
   suggest(c);
 }
@@ -825,7 +976,8 @@ function refresh() {
 function advice(r, c, ok) {
   const el = $('adv'); let cls = ''; const h = [];
   const pen = S.type === 'pendulum';
-  if (!r) h.push(mode === 'live' ? t('advListen') : t('advIdle'));
+  if (paused) h.push(t('advPaused'));
+  else if (!r) h.push(mode === 'live' ? t('advListen') : t('advIdle'));
   else if (!ok) h.push(t('advCollect'));
   else {
     if (c.dev == null) h.push(t('advNoTgt'));
@@ -852,10 +1004,12 @@ function advice(r, c, ok) {
 
 function suggest(c) {
   const el = $('suggest');
-  if (S.target || !c) { el.textContent = ''; return; }
+  if (S.target || !c) { el.textContent = ''; if (lastSug && !c) { lastSug = null; renderTgtTop(); } return; }
   let best = null;
   for (const [v] of PRE[S.type]) { const d = (c.bph - v) / v; if (!best || Math.abs(d) < Math.abs(best.d)) best = { v, d }; }
-  if (best && Math.abs(best.d) < 0.015) el.innerHTML = `${t('sugLike', { v: nf(best.v), d: (best.d < 0 ? '−' : '+') + nf(Math.abs(best.d) * 100, 2) })} <button data-v="${best.v}" class="pri" style="min-height:38px;margin-left:6px">${t('setTarget')}</button> <span class="mut">${t('sugCheck')}</span>`;
+  const nsug = best && Math.abs(best.d) < 0.015 ? best : null;
+  if ((nsug && nsug.v) !== (lastSug && lastSug.v)) { lastSug = nsug; renderTgtTop(); }
+  if (nsug) el.innerHTML = `${t('sugLike', { v: nf(best.v), d: (best.d < 0 ? '−' : '+') + nf(Math.abs(best.d) * 100, 2) })} <button data-v="${best.v}" class="pri" style="min-height:38px;margin-left:6px">${t('setTarget')}</button> <span class="mut">${t('sugCheck')}</span>`;
   else el.innerHTML = `<span class="mut">${t('sugNone')}</span>`;
 }
 
@@ -931,40 +1085,77 @@ function snrShow(snr) {
 }
 const probe = document.createElement('span'); probe.hidden = true; document.body.appendChild(probe);
 function col(v) { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; }
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
 function drawTape() {
   const { g, w, h } = prep($('tape'));
   const ink = col('--ink'), steel = col('--steel'), brass = col('--brass'), line = col('--line');
-  g.font = '12px system-ui, sans-serif'; g.fillStyle = ink;
-  const r = lastTape;
-  if (!r || !r.ticks.length) { g.globalAlpha = .55; g.fillText(t('cvTapeEmpty'), 12, 22); g.globalAlpha = 1; return; }
-  const tk = r.ticks, tEnd = tk[tk.length - 1].t, T = mode === 'file' ? Math.max(10, tEnd - tk[0].t) : 60;
-  const vals = tk.filter(k => k.ok).map(k => Math.abs(k.dev)).sort((a, b) => a - b);
-  const lim = Math.max(0.002, (vals[Math.floor(vals.length * 0.98)] || 0.002) * 1.25);
-  const padL = 44, padB = 22, W = w - padL - 8, H = h - padB - 8, y = v => 8 + H / 2 - v / lim * H / 2;
-  const stepMs = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s / 1000 * 3 >= lim) || 1000;
-  g.strokeStyle = line; g.lineWidth = 1; g.globalAlpha = 1;
-  for (let v = -Math.floor(lim * 1000 / stepMs) * stepMs; v <= lim * 1000; v += stepMs) {
-    const yy = y(v / 1000); g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 8, yy); g.stroke();
-    g.globalAlpha = .65; g.fillText((v > 0 ? '+' : v < 0 ? '−' : '') + nf(Math.abs(v), stepMs < 1 ? 1 : 0), 4, yy + 4); g.globalAlpha = 1;
+  g.font = '12px system-ui, sans-serif'; g.fillStyle = ink; g.textAlign = 'left';
+  const rateView = S.tapeView === 'rate', r = lastTape;
+  const msg = m => { g.globalAlpha = .55; g.fillStyle = ink; g.fillText(m, 12, 22); g.globalAlpha = 1; };
+  const T = mode === 'file' && r && r.ticks.length ? Math.max(10, r.ticks[r.ticks.length - 1].t - r.ticks[0].t) : Number(S.tapeWin);
+  const segLen = Math.max(10, Math.round(T / 40));
+  $('tapeLeg').hidden = rateView;
+  $('tapeHint').textContent = rateView ? t('tapeHintRate', { seg: fmtDur(segLen), ref: t(S.target ? 'cvVsTgt' : 'cvVsAvg') }) : t('tapeHintBeats');
+  if (!r || !r.ticks.length) { msg(t('cvTapeEmpty')); return; }
+  const tk = r.ticks, tEnd = tk[tk.length - 1].t;
+  const padL = 48, padB = 22, W = w - padL - 10, H = h - padB - 14, top = 10;
+  const xOf = tt => padL + W * (1 - (tEnd - tt) / T);
+  const yAxis = (lo, hi, y, scale, dec) => {
+    const step = niceStep((hi - lo) / 4);
+    g.strokeStyle = line; g.lineWidth = 1;
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) {
+      const yy = y(v); g.beginPath(); g.moveTo(padL, yy); g.lineTo(w - 10, yy); g.stroke();
+      const sv = Math.abs(v) < step / 1e6 ? 0 : v;
+      g.globalAlpha = .65; g.fillStyle = ink; g.fillText((sv > 0 ? '+' : sv < 0 ? '−' : '') + nf(Math.abs(sv * scale), dec(step * scale)), 4, yy + 4); g.globalAlpha = 1;
+    }
+  };
+  const foot = unit => {
+    g.globalAlpha = .65; g.fillStyle = ink; g.fillText(unit, 4, h - 6);
+    g.fillText(mode === 'file' ? t('cvRecLen', { T: nf(T, 0) }) : '−' + fmtDur(T), padL, h - 6);
+    g.textAlign = 'right'; g.fillText(t('cvNow'), w - 10, h - 6); g.textAlign = 'left'; g.globalAlpha = 1;
+  };
+  if (rateView) {
+    const pts = []; let ns = [], ts = [], s0 = null;
+    const flush = () => { if (ns.length >= 8 && ts[ts.length - 1] - ts[0] > segLen * 0.6) { const f = TG.fit3(ns, ts); if (f && f.P > 0) pts.push({ t: (ts[0] + ts[ts.length - 1]) / 2, P: f.P / ppmK() }); } ns = []; ts = []; };
+    for (const k of tk) { if (!k.ok || tEnd - k.t > T) continue; if (s0 == null) s0 = k.t; if (k.t - s0 >= segLen) { flush(); s0 = k.t; } ns.push(k.n); ts.push(k.t); }
+    flush();
+    if (pts.length < 2) { msg(t('cvNeedMore')); foot(t('uSd')); return; }
+    const ref = S.target ? 3600 / S.target : r.P / ppmK();
+    const ys = pts.map(p => (ref / p.P - 1) * 86400);
+    const mid = (Math.min(...ys) + Math.max(...ys)) / 2, half = Math.max((Math.max(...ys) - Math.min(...ys)) / 2 * 1.25, 10);
+    const lo = mid - half, hi = mid + half, y = v => top + H * (hi - v) / (hi - lo);
+    yAxis(lo, hi, y, 1, st => st < 1 ? 1 : 0);
+    if (lo < 0 && hi > 0) { g.strokeStyle = ink; g.globalAlpha = .45; g.beginPath(); g.moveTo(padL, y(0)); g.lineTo(w - 10, y(0)); g.stroke(); g.globalAlpha = 1; }
+    g.strokeStyle = steel; g.lineWidth = 2; g.beginPath();
+    pts.forEach((p, i) => { const xx = xOf(p.t), yy = y(ys[i]); i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }); g.stroke();
+    g.fillStyle = steel; pts.forEach((p, i) => { g.beginPath(); g.arc(xOf(p.t), y(ys[i]), 3, 0, 7); g.fill(); });
+    foot(t('uSd')); return;
   }
-  g.globalAlpha = .65; g.fillText(t('uMs'), 4, h - 6);
-  g.fillText(mode === 'file' ? t('cvRecLen', { T: nf(T, 0) }) : `−60 ${t('uS')}`, padL, h - 6);
-  g.textAlign = 'right'; g.fillText(t('cvNow'), w - 8, h - 6); g.textAlign = 'left'; g.globalAlpha = 1;
-  for (const k of tk) {
-    const x = padL + W * (1 - (tEnd - k.t) / T);
-    if (x < padL) continue;
+  const vis = tk.filter(k => tEnd - k.t <= T);
+  const vals = vis.filter(k => k.ok).map(k => Math.abs(k.dev)).sort((a, b) => a - b);
+  const lim = Math.max(0.002, (vals[Math.floor(vals.length * 0.98)] || 0.002) * 1.25), useS = lim > 2;
+  const y = v => top + H / 2 - v / lim * H / 2;
+  yAxis(-lim, lim, y, useS ? 1 : 1000, st => st < 1 ? 1 : 0);
+  const dense = vis.length > 1500;
+  for (const k of vis) {
+    const x = xOf(k.t), yy = y(Math.max(-lim, Math.min(lim, k.dev)));
     g.fillStyle = g.strokeStyle = k.odd ? brass : steel;
-    g.beginPath(); g.arc(x, y(Math.max(-lim, Math.min(lim, k.dev))), 2.6, 0, 7);
-    k.ok ? g.fill() : g.stroke();
+    if (dense) { if (k.ok) g.fillRect(x - 1, yy - 1, 2, 2); else g.strokeRect(x - 1.5, yy - 1.5, 3, 3); }
+    else { g.beginPath(); g.arc(x, yy, 2.6, 0, 7); k.ok ? g.fill() : g.stroke(); }
   }
+  foot(useS ? t('uS') : t('uMs'));
 }
 
 /* ---------- loop ---------- */
-function analyzeNow() {
+function analyzeNow(force) {
   if (!eng) return;
+  if (paused) { refresh(); return; }
   last = eng.analyze(mode === 'file' ? 0 : S.win);
-  lastTape = mode === 'file' ? last : eng.analyze(60);
-  lastSeg = lastTape ? TG.segments(lastTape, 10) : [];
+  const tw = Number(S.tapeWin), now = performance.now(), every = tw <= 60 ? 0 : tw <= 600 ? 1500 : tw <= 1800 ? 3000 : 6000;
+  if (mode === 'file') lastTape = last;
+  else if (force || !lastTape || now - lastTapeAt >= every) { lastTape = tw === S.win ? last : eng.analyze(tw); lastTapeAt = now; }
+  const r60 = mode === 'file' ? last : tw === 60 ? lastTape : eng.analyze(60);
+  lastSeg = r60 ? TG.segments(r60, 10) : [];
   refresh(); drawTape();
 }
 let lastDraw = 0;
@@ -1003,7 +1194,8 @@ async function startLive() {
     src.connect(node); node.connect(sink);
   } catch (e) { stopLive(); micFail('micAudio'); return; }
   mode = 'live'; last = lastTape = null; lastSeg = [];
-  $('go').textContent = t('stop'); $('go').classList.add('on'); $('rst').hidden = false;
+  paused = false; before = null; lastTapeAt = 0;
+  $('go').textContent = t('stop'); $('go').classList.add('on'); $('rst').hidden = false; $('pz').hidden = false; $('pz').textContent = t('pause'); $('pz').classList.remove('on');
   status('stListen', { sr: nf(eng.fs), pipe: t(pipe) });
   try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) {}
   clearInterval(timer); timer = setInterval(analyzeNow, 400);
@@ -1044,11 +1236,27 @@ function stopLive() {
   try { lock && lock.release(); } catch (e) {}
   stream = node = ctx = lock = null;
   if (mode === 'live') { mode = 'idle'; status('stStopped'); }
-  $('go').textContent = t('listen'); $('go').classList.remove('on'); $('rst').hidden = true;
+  $('go').textContent = t('listen'); $('go').classList.remove('on'); $('rst').hidden = true; $('pz').hidden = true;
+  paused = false; before = null; if (eng) eng.detect = true;
+}
+function pauseLive() {
+  if (mode !== 'live' || !eng) return;
+  if (!paused) {
+    before = last && ready(last) ? corrected(last) : null;
+    paused = true; eng.detect = false;
+    status('stPaused');
+  } else {
+    paused = false;
+    eng.reset(); eng.detect = true; par = 0; lastTickT = -1; last = lastTape = null; lastSeg = []; scopeScale = 1e-3; lastTapeAt = 0;
+    status('stResumed', { sr: nf(eng.fs), pipe: t(pipe) });
+  }
+  $('pz').textContent = t(paused ? 'resume' : 'pause'); $('pz').classList.toggle('on', paused);
+  refresh(); drawTape();
 }
 function resetLive() {
   if (mode !== 'live' || !eng) return;
-  eng.reset(); par = 0; lastTickT = -1; last = lastTape = null; lastSeg = []; scopeScale = 1e-3;
+  eng.reset(); eng.detect = true; paused = false; par = 0; lastTickT = -1; last = lastTape = null; lastSeg = []; scopeScale = 1e-3; lastTapeAt = 0;
+  $('pz').textContent = t('pause'); $('pz').classList.remove('on');
   $('recMsg').textContent = ''; $('oRes').textContent = '';
   refresh(); drawTape(); drawScope();
   status('stReset', { sr: nf(eng.fs), pipe: t(pipe) });
@@ -1072,8 +1280,8 @@ async function openFile(f) {
   } catch (e) { status('stBadFile'); return; }
   let ch = audio.getChannelData(0);
   if (audio.numberOfChannels > 1) { const b = audio.getChannelData(1), m = new Float32Array(ch.length); for (let i = 0; i < ch.length; i++) m[i] = (ch[i] + b[i]) / 2; ch = m; }
-  mode = 'file';
-  eng = newEngine(audio.sampleRate);
+  mode = 'file'; paused = false; before = null;
+  eng = newEngine(audio.sampleRate, true);
   const step = Math.round(audio.sampleRate);
   for (let k = 0; k < ch.length; k += step) {
     eng.process(ch.subarray(k, Math.min(ch.length, k + step)));
@@ -1141,6 +1349,24 @@ $('tBal').onclick = () => setType('balance');
 $('tPen').onclick = () => setType('pendulum');
 $('go').onclick = () => mode === 'live' ? stopLive() : startLive();
 $('rst').onclick = resetLive;
+$('pz').onclick = pauseLive;
+const setTapeView = v => { S.tapeView = v === 'rate' ? 'rate' : 'beats'; saveS(); $('tvB').setAttribute('aria-pressed', S.tapeView === 'beats'); $('tvR').setAttribute('aria-pressed', S.tapeView === 'rate'); drawTape(); };
+$('tvB').onclick = () => setTapeView('beats');
+$('tvR').onclick = () => setTapeView('rate');
+$('tapeWin').onchange = e => { S.tapeWin = Number(e.target.value); saveS(); if (eng && mode === 'live') eng.setOptions({ keepSec: keepSec() }); analyzeNow(true); drawTape(); };
+$('tgtSel').onchange = e => {
+  const v = e.target.value;
+  if (v === 'other') { renderTgtTop(); $('hTgt').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('tgt').focus({ preventScroll: true }); return; }
+  setTarget(v || null);
+};
+$('tgtSug').onclick = e => { const b = e.target.closest('button'); if (b) setTarget(b.dataset.v); };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-x]'); if (!b) return;
+  const p = $(b.dataset.p), k = b.dataset.x, open = !p.hidden && p.dataset.k === k;
+  document.querySelectorAll(`[data-p="${b.dataset.p}"]`).forEach(o => o.setAttribute('aria-expanded', 'false'));
+  if (open) { p.hidden = true; p.dataset.k = ''; return; }
+  p.dataset.k = k; p.innerHTML = xHtml(k); p.hidden = false; b.setAttribute('aria-expanded', 'true');
+});
 $('openf').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 const setView = v => { S.view = v; saveS(); $('vRoll').setAttribute('aria-pressed', v === 'roll'); $('vZoom').setAttribute('aria-pressed', v !== 'roll'); $('leg').hidden = v !== 'roll'; drawScope(); };
@@ -1200,7 +1426,7 @@ document.addEventListener('visibilitychange', async () => { if (!document.hidden
 loadSettingsUI(); setType(S.type);
 if (isLocal()) { micKey = 'micLocal'; $('mic').hidden = false; stKey = ['stLocal']; }
 else if (window.self !== window.top) { micKey = 'micClaude'; $('mic').hidden = false; stKey = ['stClaude']; }
-applyLang(); setView(S.view === 'zoom' ? 'zoom' : 'roll');
+applyLang(); setView(S.view === 'zoom' ? 'zoom' : 'roll'); setTapeView(S.tapeView);
 window.__tg = { get eng() { return eng; }, get last() { return last; } };
 }
 </script>

@@ -15,8 +15,12 @@ Interface: English (default), Русский, Română — switch in the top-rig
 2. Tap **Listen**, allow the microphone, and press the phone's microphone (usually at the bottom) against the clock case.
    Use the oscilloscope to find the spot where each beat rises clearly above the red threshold.
 3. Set the **target rate** (beats per hour): pick a preset, calculate it from the gear teeth, or work it back from how much the clock drifted in a day.
-4. After 20–30 seconds the daily rate and adjustment advice appear. Adjust in small steps and wait for the number to update.
-5. Save measurements to the clock log to see how much each adjustment changed the rate.
+4. After 20–30 seconds the daily rate and adjustment advice appear.
+5. Before working on the clock tap **⏸ Pause** (screwdriver noise and breathing are ignored), then **▶ Resume**: a new measurement starts and the change against the reading before the pause is shown. Use **↺ Reset** after moving the phone or a loud noise.
+6. Save measurements to the clock log to see how much each adjustment changed the rate.
+7. For long-term behaviour set the beat tape window (60 s up to 3 h) and switch to **Rate over time**.
+
+Tap any reading (or the ⓘ buttons) for what it means, how it's measured and what's normal.
 
 Tip: in the browser menu choose **Add to Home screen** to open it like an app.
 
