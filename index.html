@@ -62,6 +62,7 @@ input,select{min-height:44px;padding:6px 10px;border-radius:10px;border:1px soli
       <button id="tBal" aria-pressed="true" data-i="bal">Balance wheel</button><button id="tPen" aria-pressed="false" data-i="pen">Pendulum</button>
     </div>
     <button id="go" class="go">Listen</button>
+    <button id="rst" class="filebtn" hidden data-ia="rstAria" aria-label="Reset the measurement">↺ <span data-i="rst">Reset</span></button>
     <button id="openf" class="filebtn" data-i="openRec">Open recording</button>
     <input id="file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.3gp,.amr" hidden>
   </div>
@@ -305,7 +306,7 @@ const TG = (() => {
   }
 
   class Engine {
-    constructor(fs, opt = {}) { this.fs = fs; this.opt = {}; this.setOptions(opt); this.reset(); }
+    constructor(fs, opt = {}) { this.fs = fs; this.opt = {}; this.onTick = null; this.setOptions(opt); this.reset(); }
 
     setOptions(o) {
       Object.assign(this.opt, o);
@@ -332,7 +333,6 @@ const TG = (() => {
       this.ticks = []; // {t, amp, idx}
       this.rLen = Math.round(6.5 * this.fs); this.ring = new Float32Array(this.rLen);
       this.Pac = null; this.acConf = 0; this.Pfit = null; this.lastAc = 0;
-      this.onTick = null;
     }
 
     get time() { return this.i / this.fs; }
@@ -555,6 +555,9 @@ const D = {
   stListen: [`Listening · {sr} Hz · {pipe}`, `Слушаю · {sr} Гц · {pipe}`, `Ascult · {sr} Hz · {pipe}`],
   pipeDirect: [`direct stream`, `прямой поток`, `flux direct`],
   pipeWA: [`Web Audio (less accurate)`, `Web Audio (менее точно)`, `Web Audio (mai puțin precis)`],
+  stReset: [`Measurement reset — listening again · {sr} Hz · {pipe}`, `Замер сброшен — слушаю заново · {sr} Гц · {pipe}`, `Măsurătoare resetată — ascult din nou · {sr} Hz · {pipe}`],
+  rst: [`Reset`, `Сбросить`, `Resetează`],
+  rstAria: [`Reset the measurement and start over`, `Сбросить замер и начать заново`, `Resetează măsurătoarea și începe din nou`],
   stStopped: [`Stopped. The last measurement stays on screen.`, `Остановлено. Последний замер сохранён на экране.`, `Oprit. Ultima măsurătoare rămâne pe ecran.`],
   stReading: [`Reading the recording…`, `Читаю запись…`, `Se citește înregistrarea…`],
   stBadFile: [`Couldn't read the file. m4a, mp3, wav and ogg work.`, `Не удалось прочитать файл. Подойдут m4a, mp3, wav, ogg.`, `Fișierul nu a putut fi citit. Merg m4a, mp3, wav, ogg.`],
@@ -600,7 +603,7 @@ const D = {
   advBalBeat: [`<b>Tick‑tock uneven</b> ({p} %). You can turn the hairspring collet slightly or move the stud, watching the number go down.`, `<b>Тик‑так неравномерны</b> ({p} %). Можно чуть повернуть колодку волоска или сдвинуть колонку, следя, чтобы число уменьшалось.`, `<b>Tic‑tac neuniform</b> ({p} %). Puteți roti puțin virola spiralei sau muta pitonul, urmărind ca cifra să scadă.`],
   advBeatOk: [`Tick‑tock: {p} % — acceptable.`, `Тик‑так: {p} % — допустимо.`, `Tic‑tac: {p} % — acceptabil.`],
   advBeatOkPen: [`Tick‑tock: {p} % — acceptable, but the pendulum is better set more exactly in beat.`, `Тик‑так: {p} % — допустимо, но маятник лучше выставить точнее в такт.`, `Tic‑tac: {p} % — acceptabil, dar e mai bine ca pendulul să fie pus mai exact în bătaie.`],
-  advCover: [`Some beats were not recognised — move the phone closer or reduce the noise.`, `Часть ударов не распознана — придвиньте телефон ближе или уберите шум.`, `Unele bătăi nu au fost recunoscute — apropiați telefonul sau reduceți zgomotul.`],
+  advCover: [`Some beats were not recognised — move the phone closer or reduce the noise, then tap “↺ Reset”.`, `Часть ударов не распознана — придвиньте телефон ближе или уберите шум, затем нажмите «↺ Сбросить».`, `Unele bătăi nu au fost recunoscute — apropiați telefonul sau reduceți zgomotul, apoi apăsați „↺ Resetează”.`],
   sugLike: [`Looks like <b>{v}</b> beats/h (deviation {d} %).`, `Похоже на <b>{v}</b> уд/ч (отклонение {d} %).`, `Pare a fi <b>{v}</b> bătăi/h (abatere {d} %).`],
   sugCheck: [`Check it by gear teeth or by the daily drift.`, `Проверьте по зубьям или по суточному уходу.`, `Verificați după dinții roților sau după abaterea zilnică.`],
   sugNone: [`No standard rate nearby — calculate the target from gear teeth or from the daily drift.`, `Ближайшей стандартной частоты нет — рассчитайте цель по зубьям или по суточному уходу.`, `Nicio frecvență standard apropiată — calculați ținta după dinții roților sau după abaterea zilnică.`],
@@ -612,9 +615,9 @@ const D = {
   snr4: [`excellent`, `отлично`, `excelent`], snr3: [`good`, `хорошо`, `bun`], snr2: [`weak`, `слабо`, `slab`], snr1: [`not heard`, `не слышно`, `nu se aude`],
   snrNone: [`no beats`, `нет ударов`, `fără bătăi`],
   lgSig: [`signal`, `сигнал`, `semnal`], lgEnv: [`envelope`, `огибающая`, `anvelopă`], lgThr: [`trigger threshold`, `порог срабатывания`, `prag de declanșare`],
-  scopeHint: [`Move the phone around the case: each beat should rise clearly above the red threshold, and Signal/noise should read “good” or “excellent”. The microphone is usually at the bottom of the phone.`,
-    `Двигайте телефон по корпусу: каждый удар должен чётко подниматься над красным порогом, а «Сигнал/шум» — быть «хорошо» или «отлично». Микрофон обычно внизу телефона.`,
-    `Mutați telefonul pe carcasă: fiecare bătaie trebuie să se ridice clar peste pragul roșu, iar „Semnal/zgomot” să arate „bun” sau „excelent”. Microfonul e de obicei în partea de jos a telefonului.`],
+  scopeHint: [`Move the phone around the case: each beat should rise clearly above the red threshold, and Signal/noise should read “good” or “excellent”. The microphone is usually at the bottom of the phone. Once the phone is in place — or after a loud noise — tap “↺ Reset” to start the measurement over.`,
+    `Двигайте телефон по корпусу: каждый удар должен чётко подниматься над красным порогом, а «Сигнал/шум» — быть «хорошо» или «отлично». Микрофон обычно внизу телефона. Когда телефон на месте — или после громкого шума — нажмите «↺ Сбросить», чтобы начать замер заново.`,
+    `Mutați telefonul pe carcasă: fiecare bătaie trebuie să se ridice clar peste pragul roșu, iar „Semnal/zgomot” să arate „bun” sau „excelent”. Microfonul e de obicei în partea de jos a telefonului. După ce ați fixat telefonul — sau după un zgomot puternic — apăsați „↺ Resetează” ca să începeți măsurarea din nou.`],
   cvNoSig: [`No signal`, `Нет сигнала`, `Fără semnal`], cvNoBeats: [`No beats found yet`, `Удары ещё не найдены`, `Încă nu s-au găsit bătăi`], cvMoment: [`moment of beat`, `момент удара`, `momentul bătăii`],
   hTape: [`Beat tape`, `Лента ударов`, `Banda bătăilor`],
   tapeHint: [`Last 60 s. Flat horizontal bands mean a steady rate; the gap between the blue and gold bands is the tick‑tock unevenness.`, `Последние 60 с. Ровные горизонтальные полосы — стабильный ход; расстояние между синей и золотой — неравномерность тик‑так.`, `Ultimele 60 s. Benzile orizontale drepte înseamnă mers stabil; distanța dintre banda albastră și cea aurie este neuniformitatea tic‑tac.`],
@@ -1000,7 +1003,7 @@ async function startLive() {
     src.connect(node); node.connect(sink);
   } catch (e) { stopLive(); micFail('micAudio'); return; }
   mode = 'live'; last = lastTape = null; lastSeg = [];
-  $('go').textContent = t('stop'); $('go').classList.add('on');
+  $('go').textContent = t('stop'); $('go').classList.add('on'); $('rst').hidden = false;
   status('stListen', { sr: nf(eng.fs), pipe: t(pipe) });
   try { if (navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); } catch (e) {}
   clearInterval(timer); timer = setInterval(analyzeNow, 400);
@@ -1041,7 +1044,14 @@ function stopLive() {
   try { lock && lock.release(); } catch (e) {}
   stream = node = ctx = lock = null;
   if (mode === 'live') { mode = 'idle'; status('stStopped'); }
-  $('go').textContent = t('listen'); $('go').classList.remove('on');
+  $('go').textContent = t('listen'); $('go').classList.remove('on'); $('rst').hidden = true;
+}
+function resetLive() {
+  if (mode !== 'live' || !eng) return;
+  eng.reset(); par = 0; lastTickT = -1; last = lastTape = null; lastSeg = []; scopeScale = 1e-3;
+  $('recMsg').textContent = ''; $('oRes').textContent = '';
+  refresh(); drawTape(); drawScope();
+  status('stReset', { sr: nf(eng.fs), pipe: t(pipe) });
 }
 function micFail(key, p) {
   micKey = key; micPar = p;
@@ -1130,6 +1140,7 @@ document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { S.lang
 $('tBal').onclick = () => setType('balance');
 $('tPen').onclick = () => setType('pendulum');
 $('go').onclick = () => mode === 'live' ? stopLive() : startLive();
+$('rst').onclick = resetLive;
 $('openf').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 const setView = v => { S.view = v; saveS(); $('vRoll').setAttribute('aria-pressed', v === 'roll'); $('vZoom').setAttribute('aria-pressed', v !== 'roll'); $('leg').hidden = v !== 'roll'; drawScope(); };
