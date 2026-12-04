@@ -20,6 +20,8 @@ Interface: English (default), Русский, Română — switch in the top-rig
 6. Save measurements to the clock log to see how much each adjustment changed the rate.
 7. For long-term behaviour set the beat tape window (60 s up to 3 h) and switch to **Rate over time**.
 
+8. The trigger threshold (red line on the oscilloscope) is **Auto** by default. Switch to **Manual** to fix it yourself — drag the line or use the slider — when a steady noise keeps crossing it. On a recording, changing it re-analyses the file.
+
 Tap any reading (or the ⓘ buttons) for what it means, how it's measured and what's normal.
 
 Tip: in the browser menu choose **Add to Home screen** to open it like an app.

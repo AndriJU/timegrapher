@@ -150,6 +150,9 @@ button.st[aria-expanded=true]{border-color:var(--steel)}
 .legend{font-size:14px;color:#aab9da;margin-top:8px}
 .legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 6px 0 10px}
 .tape{margin-top:18px}
+.thr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px;font-size:15px}
+#thS{width:100%;margin-top:8px;accent-color:#ff8a80;min-height:44px;background:transparent;border:0}
+#scope{touch-action:pan-y}#scope.drag{touch-action:none;cursor:ns-resize}
 .tape .fig{height:240px;background:var(--bg);border-radius:12px}
 .tog{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px}
 .tog button{border:0;background:transparent;min-height:38px;padding:0 12px}
@@ -163,6 +166,14 @@ button.st[aria-expanded=true]{border-color:var(--steel)}
         <div class="fig"><canvas id="scope"></canvas></div>
         <div class="snr"><span data-i="snr">Signal/noise</span><button class="q" data-x="snr" data-p="xpSnr" data-ia="xAria" aria-expanded="false" style="margin-left:0">ⓘ</button><div class="bar"><i id="snrb"></i></div><b id="snrv" class="num">—</b></div>
         <div class="xp" id="xpSnr" hidden></div>
+        <div class="thr">
+          <span data-i="thrL">Threshold</span><button class="q" data-x="thr" data-p="xpThr" data-ia="xAria" aria-expanded="false" style="margin-left:0">ⓘ</button>
+          <div class="seg2" role="group" data-ia="thrModeL" aria-label="Threshold mode"><button id="thA" aria-pressed="true" data-i="thrAuto">Auto</button><button id="thM" aria-pressed="false" data-i="thrMan">Manual</button></div>
+          <b id="thV" class="num"></b>
+        </div>
+        <input id="thS" type="range" min="-100" max="-10" step="0.5" data-ia="thrSlider" aria-label="Threshold level" hidden>
+        <p class="small" id="thH" style="margin:6px 0 0;color:#aab9da" data-i="thrHint" hidden></p>
+        <div class="xp" id="xpThr" hidden></div>
         <div class="legend" id="leg"><i style="background:#a9c8ff"></i><span data-i="lgSig">signal</span><i style="background:#ffd27a"></i><span data-i="lgEnv">envelope</span><i style="background:#ff8a80"></i><span data-i="lgThr">trigger threshold</span></div>
         <p class="small" style="margin:8px 0 0;color:#aab9da" data-i="scopeHint"></p>
       </div>
@@ -408,7 +419,8 @@ const TG = (() => {
           thr = Math.max(this.floor * 1.8, this.floor + frac * (this.hold - this.floor));
           this.thr = thr;
           thrLow = Math.min(thr, Math.max(this.floor * 3, this.floor + 0.12 * (this.hold - this.floor) / this.opt.sens));
-          this.thrLow = thrLow;
+          if (this.opt.thrMode === 'manual' && this.opt.thrManual > 0) thr = thrLow = this.opt.thrManual; // fixed level set by the user
+          this.thr = thr; this.thrLow = thrLow;
         }
         if (this.dN < 150 || !this.detect) continue; // settle ~0.3 s; paused = no detection
         // tick capture
@@ -730,6 +742,11 @@ const D = {
   tapeHintRate: [`Daily rate in s/day {ref}, measured in successive {seg} pieces. A flat line means a steady clock; waves and steps show the rate drifting.`, `Суточный ход в с/сут {ref} по последовательным отрезкам по {seg}. Ровная линия — стабильные часы; волны и ступени — ход «плавает».`, `Abaterea zilnică în s/zi {ref}, pe bucăți succesive de {seg}. O linie dreaptă înseamnă ceas stabil; valurile și treptele arată că mersul variază.`],
   cvVsTgt: [`vs the target`, `от цели`, `față de țintă`], cvVsAvg: [`vs the average rate`, `от среднего хода`, `față de mersul mediu`],
   cvNeedMore: [`Need at least 2 pieces — wait a little`, `Нужно хотя бы 2 отрезка — подождите`, `Este nevoie de cel puțin 2 bucăți — așteptați puțin`],
+  thrL: [`Threshold`, `Порог`, `Prag`], thrAuto: [`Auto`, `Авто`, `Auto`], thrMan: [`Manual`, `Вручную`, `Manual`],
+  thrModeL: [`Threshold mode`, `Режим порога`, `Modul pragului`], thrSlider: [`Threshold level`, `Уровень порога`, `Nivelul pragului`],
+  thrAutoV: [`auto: {v} dB`, `авто: {v} дБ`, `auto: {v} dB`], thrManV: [`{v} dB`, `{v} дБ`, `{v} dB`],
+  thrHint: [`Drag the red line on the screen or move the slider. Put it above the noise between beats but below the tops of all ticks and tocks.`, `Перетащите красную линию на экране или двигайте ползунок. Ставьте её выше шума между ударами, но ниже вершин всех «тик» и «так».`, `Trageți linia roșie pe ecran sau mișcați glisorul. Puneți-o deasupra zgomotului dintre bătăi, dar sub vârfurile tuturor „tic” și „tac”.`],
+  cvThrA: [`threshold · auto`, `порог · авто`, `prag · auto`], cvThrM: [`threshold · manual`, `порог · вручную`, `prag · manual`],
   xWhat: [`What it is`, `Что это`, `Ce este`], xHow: [`How it's measured`, `Как измеряется`, `Cum se măsoară`], xNorm: [`Normal values`, `Норма`, `Valori normale`],
   xAria: [`Explain`, `Объяснение`, `Explicație`],
   glossSum: [`What the numbers mean`, `Что означают показатели`, `Ce înseamnă indicatorii`],
@@ -799,6 +816,12 @@ const X = {
     h: [`The average loudness of detected beats is divided by the quiet level between beats and expressed in decibels, after a filter that removes low hum.`, `Средняя громкость найденных ударов делится на уровень тишины между ними и выражается в децибелах (после фильтра, убирающего низкий гул).`, `Intensitatea medie a bătăilor detectate se împarte la nivelul de liniște dintre ele și se exprimă în decibeli (după un filtru care elimină bâzâitul de joasă frecvență).`],
     n: [`24 dB or more — excellent; 14–24 — good; 8–14 — weak, readings may jump; below 8 — the beats are barely heard: move the phone.`, `24 дБ и больше — отлично; 14–24 — хорошо; 8–14 — слабо, показания могут скакать; меньше 8 — удары почти не слышны: передвиньте телефон.`, `24 dB sau mai mult — excelent; 14–24 — bun; 8–14 — slab, valorile pot sări; sub 8 — bătăile abia se aud: mutați telefonul.`],
   },
+  thr: {
+    t: [`Threshold`, `Порог`, `Prag`],
+    w: [`The level the sound must cross to count as a beat — the dashed red line on the oscilloscope.`, `Уровень, который звук должен превысить, чтобы считаться ударом, — красная пунктирная линия на осциллографе.`, `Nivelul pe care sunetul trebuie să-l depășească pentru a fi socotit bătaie — linia roșie punctată de pe osciloscop.`],
+    h: [`Auto: set between the background noise and the recent beat peaks (raise or lower it with Sensitivity in Settings); right where the next beat is expected a lower level is used, so a quiet “tock” is still caught. Manual: a fixed level that you set, in dB of the microphone's full scale. The yellow line is the sound's envelope, which is what is compared with the threshold.`, `Авто: ставится между фоновым шумом и недавними пиками ударов (выше или ниже — ползунком «Чувствительность» в настройках); там, где ожидается следующий удар, используется более низкий уровень, чтобы поймать тихий «так». Вручную: постоянный уровень, который задаёте вы, в дБ от полной шкалы микрофона. Жёлтая линия — огибающая звука; именно она сравнивается с порогом.`, `Auto: se fixează între zgomotul de fond și vârfurile recente ale bătăilor (mai sus sau mai jos cu „Sensibilitate” din Setări); acolo unde se așteaptă următoarea bătaie se folosește un nivel mai jos, ca să fie prins și un „tac” slab. Manual: un nivel fix stabilit de dvs., în dB față de scala completă a microfonului. Linia galbenă este anvelopa sunetului — ea se compară cu pragul.`],
+    n: [`The line should sit clearly above the noise between beats and below the tops of all beats — ticks and tocks. Too low: noise counts as extra beats. Too high: quiet beats are missed (“Beats accepted” drops). Auto suits most cases; use Manual when a steady noise keeps crossing the line.`, `Линия должна быть заметно выше шума между ударами и ниже вершин всех ударов — и «тик», и «так». Слишком низко — шум считается лишними ударами. Слишком высоко — тихие удары теряются (падает «Принято ударов»). Авто подходит в большинстве случаев; «Вручную» — когда постоянный шум всё время пересекает линию.`, `Linia trebuie să stea clar deasupra zgomotului dintre bătăi și sub vârfurile tuturor bătăilor — tic și tac. Prea jos: zgomotul contează ca bătăi în plus. Prea sus: bătăile slabe se pierd (scad „Bătăi acceptate”). Auto merge în cele mai multe cazuri; Manual — când un zgomot constant tot trece de linie.`],
+  },
   tape: {
     t: [`Beat tape`, `Лента ударов`, `Banda bătăilor`],
     w: [`A picture of every beat over the chosen window (60 s to 3 h) — like the paper tape of a timegrapher.`, `Картина каждого удара за выбранное окно (от 60 с до 3 ч) — как бумажная лента прибора для проверки часов.`, `Imaginea fiecărei bătăi în fereastra aleasă (de la 60 s la 3 h) — ca banda de hârtie a unui timegrapher.`],
@@ -813,7 +836,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('tg.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('tg.' + k, JSON.stringify(v)); } catch (e) {} },
 };
-const S = Object.assign({ lang: 'en', type: 'balance', target: null, win: 30, sens: 1, hp: 0, ppm: 0, tolB: 60, tolP: 20, pitch: null, clock: null, view: 'roll', tapeWin: 60, tapeView: 'beats' }, store.get('settings', {}));
+const S = Object.assign({ lang: 'en', type: 'balance', target: null, win: 30, sens: 1, hp: 0, ppm: 0, tolB: 60, tolP: 20, pitch: null, clock: null, view: 'roll', tapeWin: 60, tapeView: 'beats', thrMode: 'auto', thrDb: -55 }, store.get('settings', {}));
 const TAPE_WINS = [60, 180, 300, 600, 900, 1800, 3600, 10800];
 if (!TAPE_WINS.includes(Number(S.tapeWin))) S.tapeWin = 60;
 if (!LANGS.includes(S.lang)) S.lang = 'en';
@@ -833,17 +856,19 @@ const WSRC = "class Cap extends AudioWorkletProcessor{constructor(){super();this
 
 let eng = null, mode = 'idle', ctx = null, stream = null, node = null, lock = null, timer = null, raf = 0, reader = null, pipe = '';
 let last = null, lastTape = null, lastSeg = [], par = 0, lastTickT = -1;
-let scopeScale = 1e-3, stKey = ['stInit'], micKey = null, micPar = null;
+let scopeScale = 1e-3, envScale = 1e-4, scopeDrag = false, stKey = ['stInit'], micKey = null, micPar = null;
 let paused = false, before = null, lastTapeAt = 0, lastSug = null;
+let fileData = null, fileRun = 0, rpTimer = 0;
 
 const status = (k, p) => { stKey = [k, p]; $('status').textContent = t(k, p); };
 const Pnow = () => eng && (eng.Pfit || eng.Pac);
 const ppmK = () => 1 + (Number(S.ppm) || 0) * 1e-6;
 const tol = () => Number(S.type === 'balance' ? S.tolB : S.tolP) || 30;
 
+const dbLv = db => Math.pow(10, Number(db) / 20);
 const keepSec = () => Math.max(Number(S.tapeWin), 120) + 60;
 function newEngine(fs, isFile) {
-  const e = new TG.Engine(fs, { type: S.type, sens: S.sens, hp: S.hp || undefined, keepSec: isFile ? 1e9 : keepSec() });
+  const e = new TG.Engine(fs, { type: S.type, sens: S.sens, hp: S.hp || undefined, keepSec: isFile ? 1e9 : keepSec(), thrMode: S.thrMode, thrManual: dbLv(S.thrDb) });
   par = 0; lastTickT = -1;
   e.onTick = tt => {
     const P = e.Pfit || e.Pac;
@@ -869,7 +894,7 @@ function applyLang() {
   $('pz').textContent = t(paused ? 'resume' : 'pause');
   $('tapeWin').innerHTML = TAPE_WINS.map(v => `<option value="${v}"${v === Number(S.tapeWin) ? ' selected' : ''}>${fmtDur(v)}</option>`).join('');
   document.querySelectorAll('.xp:not([hidden])').forEach(el => { if (el.dataset.k) el.innerHTML = xHtml(el.dataset.k); });
-  $('glossBody').innerHTML = ['rate', 'tgt', 'bph', 'per', 'be', 'jit', 'seg', 'cnt', 'snr', 'tape'].map(k => `<div class="xp">${xHtml(k)}</div>`).join('');
+  $('glossBody').innerHTML = ['rate', 'tgt', 'bph', 'per', 'be', 'jit', 'seg', 'cnt', 'snr', 'thr', 'tape'].map(k => `<div class="xp">${xHtml(k)}</div>`).join('');
   $('status').textContent = t(stKey[0], stKey[1]);
   if (micKey) $('micwhy').textContent = t(micKey, micPar) + (micKey !== 'micClaude' && window.self !== window.top ? ' ' + t('micClaude') : '');
   $('calMsg').textContent = t('calHint');
@@ -1043,12 +1068,18 @@ function drawScope() {
     g.strokeStyle = '#a9c8ff'; g.lineWidth = 1; g.beginPath();
     for (let c = 0; c < cols; c++) { const x = c * w / cols; g.moveTo(x, mid - mx[c] * k); g.lineTo(x, mid - mn[c] * k + 0.5); }
     g.stroke();
-    const env = eng.envTail(sec);
+    // envelope and threshold use their own scale (upper half), since the threshold is compared with the envelope
+    const env = eng.envTail(sec); let emax = 0; for (let q = 0; q < env.length; q++) if (env[q] > emax) emax = env[q];
+    if (!scopeDrag) envScale = Math.max(emax, eng.thr * 1.15, envScale * 0.95, 1e-7);
+    const kE = (h / 2 - 12) / envScale;
     g.strokeStyle = '#ffd27a'; g.lineWidth = 1.5; g.beginPath();
-    for (let q = 0; q < env.length; q++) { const x = w - (env.length - q) * w / (sec * eng.dfs), y = mid - env[q] * k; q ? g.lineTo(x, y) : g.moveTo(x, y); }
+    for (let q = 0; q < env.length; q++) { const x = w - (env.length - q) * w / (sec * eng.dfs), y = mid - env[q] * kE; q ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke();
-    const ty = mid - eng.thr * k;
-    g.setLineDash([6, 5]); g.strokeStyle = '#ff8a80'; g.beginPath(); g.moveTo(0, ty); g.lineTo(w, ty); g.stroke(); g.setLineDash([]);
+    const ty = mid - eng.thr * kE;
+    const tyc = Math.max(3, Math.min(h - 3, ty)), man = S.thrMode === 'manual';
+    g.setLineDash([6, 5]); g.strokeStyle = '#ff8a80'; g.lineWidth = man ? 2 : 1; g.beginPath(); g.moveTo(0, tyc); g.lineTo(w, tyc); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+    g.fillStyle = '#ff8a80'; g.fillText(t(man ? 'cvThrM' : 'cvThrA'), 6, tyc - 5);
+    if (man) { g.beginPath(); g.arc(w - 14, tyc, 8, 0, 7); g.fill(); }
     for (const tk of eng.ticks) {
       if (tk.idx < i0) continue;
       const x = (tk.idx - i0) / N * w;
@@ -1078,7 +1109,31 @@ function drawScope() {
   }
   const age = eng.time - (lastTickT < 0 ? -1e9 : lastTickT);
   snrShow(eng.peakAvg > 0 && age < 3 * (P || 1) + 1 ? 20 * Math.log10(eng.peakAvg / eng.floor) : 0);
+  thrShow();
 }
+let thvTxt = '';
+function thrShow() {
+  const db = d => (d < 0 ? '−' : '') + nf(Math.abs(d), 1);
+  const v = S.thrMode === 'manual' ? t('thrManV', { v: db(S.thrDb) }) : eng && eng.thr > 0 ? t('thrAutoV', { v: db(20 * Math.log10(eng.thr)) }) : '';
+  if (v !== thvTxt) { thvTxt = v; $('thV').textContent = v; }
+}
+function thrUI() {
+  const man = S.thrMode === 'manual';
+  $('thA').setAttribute('aria-pressed', !man); $('thM').setAttribute('aria-pressed', man);
+  $('thS').hidden = !man; $('thH').hidden = !man; $('thS').value = S.thrDb;
+  $('scope').classList.toggle('drag', man && S.view === 'roll');
+  thvTxt = ''; thrShow();
+}
+function applyThr() {
+  if (eng) eng.setOptions({ thrMode: S.thrMode, thrManual: dbLv(S.thrDb) });
+  thrUI(); drawScope();
+  if (mode === 'file' && !scopeDrag) reprocess();
+}
+function setThrMode(m) {
+  if (m === 'manual' && S.thrMode !== 'manual' && eng && eng.thr > 0) S.thrDb = Math.max(-100, Math.min(-10, Math.round(40 * Math.log10(eng.thr)) / 2));
+  S.thrMode = m; saveS(); applyThr();
+}
+function setThrDb(db) { S.thrDb = Math.max(-100, Math.min(-10, Math.round(db * 2) / 2)); saveS(); applyThr(); }
 function snrShow(snr) {
   $('snrb').style.width = Math.max(0, Math.min(100, snr / 40 * 100)) + '%';
   $('snrv').textContent = snr > 0 ? `${nf(snr, 0)} dB — ${t(snr >= 24 ? 'snr4' : snr >= 14 ? 'snr3' : snr >= 8 ? 'snr2' : 'snr1')}` : t('snrNone');
@@ -1164,6 +1219,7 @@ function frame(ts) { if (ts - lastDraw > 33) { lastDraw = ts; drawScope(); } raf
 /* ---------- live mic ---------- */
 const isLocal = () => !/^https:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 async function startLive() {
+  clearTimeout(rpTimer); fileRun++; fileData = null; // a pending re-analysis of a recording must not take over live mode
   $('mic').hidden = true;
   if (isLocal()) { micFail('micLocal'); return; }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) { micFail('micNoApi'); return; }
@@ -1255,6 +1311,7 @@ function pauseLive() {
 }
 function resetLive() {
   if (mode !== 'live' || !eng) return;
+  envScale = 1e-4;
   eng.reset(); eng.detect = true; paused = false; par = 0; lastTickT = -1; last = lastTape = null; lastSeg = []; scopeScale = 1e-3; lastTapeAt = 0;
   $('pz').textContent = t('pause'); $('pz').classList.remove('on');
   $('recMsg').textContent = ''; $('oRes').textContent = '';
@@ -1280,16 +1337,24 @@ async function openFile(f) {
   } catch (e) { status('stBadFile'); return; }
   let ch = audio.getChannelData(0);
   if (audio.numberOfChannels > 1) { const b = audio.getChannelData(1), m = new Float32Array(ch.length); for (let i = 0; i < ch.length; i++) m[i] = (ch[i] + b[i]) / 2; ch = m; }
+  fileData = { ch, sr: audio.sampleRate, name: f.name, dur: audio.duration };
+  await processFile();
+}
+async function processFile() {
+  if (!fileData || mode === 'live') return;
+  const run = ++fileRun, { ch, sr, name, dur } = fileData;
   mode = 'file'; paused = false; before = null;
-  eng = newEngine(audio.sampleRate, true);
-  const step = Math.round(audio.sampleRate);
+  const e = newEngine(sr, true); eng = e;
+  const step = Math.round(sr);
   for (let k = 0; k < ch.length; k += step) {
-    eng.process(ch.subarray(k, Math.min(ch.length, k + step)));
+    if (run !== fileRun || eng !== e) return; // superseded by a newer run, or live mode started
+    e.process(ch.subarray(k, Math.min(ch.length, k + step)));
     if ((k / step) % 4 === 0) { status('stProc', { p: Math.round(k / ch.length * 100) }); await new Promise(r => setTimeout(r, 0)); }
   }
   analyzeNow(); drawScope();
-  if (last) status('stFile', { name: f.name, d: nf(audio.duration, 0), n: last.beats }); else status('stFileNone', { name: f.name, d: nf(audio.duration, 0) });
+  if (last) status('stFile', { name, d: nf(dur, 0), n: last.beats }); else status('stFileNone', { name, d: nf(dur, 0) });
 }
+function reprocess() { if (mode !== 'file' || !fileData) return; clearTimeout(rpTimer); rpTimer = setTimeout(processFile, 350); }
 
 /* ---------- gear & observed ---------- */
 function gearCalc() {
@@ -1350,6 +1415,20 @@ $('tPen').onclick = () => setType('pendulum');
 $('go').onclick = () => mode === 'live' ? stopLive() : startLive();
 $('rst').onclick = resetLive;
 $('pz').onclick = pauseLive;
+$('thA').onclick = () => setThrMode('auto');
+$('thM').onclick = () => setThrMode('manual');
+$('thS').oninput = e => setThrDb(Number(e.target.value));
+{
+  const sc = $('scope');
+  const fromY = ev => {
+    const r = sc.getBoundingClientRect(), h = r.height, kE = (h / 2 - 12) / envScale;
+    const lv = Math.max(1e-6, (h / 2 - (ev.clientY - r.top)) / kE);
+    setThrDb(20 * Math.log10(lv));
+  };
+  sc.addEventListener('pointerdown', ev => { if (S.thrMode !== 'manual' || S.view !== 'roll' || !eng) return; scopeDrag = true; try { sc.setPointerCapture(ev.pointerId); } catch (e) {} fromY(ev); });
+  sc.addEventListener('pointermove', ev => { if (scopeDrag) fromY(ev); });
+  ['pointerup', 'pointercancel'].forEach(n => sc.addEventListener(n, () => { if (scopeDrag) { scopeDrag = false; if (mode === 'file') reprocess(); } }));
+}
 const setTapeView = v => { S.tapeView = v === 'rate' ? 'rate' : 'beats'; saveS(); $('tvB').setAttribute('aria-pressed', S.tapeView === 'beats'); $('tvR').setAttribute('aria-pressed', S.tapeView === 'rate'); drawTape(); };
 $('tvB').onclick = () => setTapeView('beats');
 $('tvR').onclick = () => setTapeView('rate');
@@ -1369,7 +1448,7 @@ document.addEventListener('click', e => {
 });
 $('openf').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
-const setView = v => { S.view = v; saveS(); $('vRoll').setAttribute('aria-pressed', v === 'roll'); $('vZoom').setAttribute('aria-pressed', v !== 'roll'); $('leg').hidden = v !== 'roll'; drawScope(); };
+const setView = v => { S.view = v; saveS(); $('scope').classList.toggle('drag', S.thrMode === 'manual' && v === 'roll'); $('vRoll').setAttribute('aria-pressed', v === 'roll'); $('vZoom').setAttribute('aria-pressed', v !== 'roll'); $('leg').hidden = v !== 'roll'; drawScope(); };
 $('vRoll').onclick = () => setView('roll');
 $('vZoom').onclick = () => setView('zoom');
 $('presets').onclick = e => { const b = e.target.closest('button'); if (b) setTarget(b.dataset.v); };
@@ -1381,8 +1460,8 @@ $('gApply').onclick = () => { const v = gearCalc(); if (v) setTarget(Math.round(
 ['oH', 'oM', 'oS', 'oD'].forEach(id => $(id).addEventListener('input', obsCalc));
 $('oApply').onclick = () => { const v = obsCalc(); if (v) setTarget(Math.round(v * 10) / 10); };
 $('win').onchange = e => { S.win = Number(e.target.value); saveS(); analyzeNow(); };
-$('sens').oninput = e => { S.sens = Number(e.target.value); saveS(); if (eng) eng.setOptions({ sens: S.sens }); };
-$('hp').onchange = e => { S.hp = Number(e.target.value); saveS(); if (eng) eng.setOptions({ hp: S.hp || (S.type === 'balance' ? 1000 : 400) }); };
+$('sens').oninput = e => { S.sens = Number(e.target.value); saveS(); if (eng) eng.setOptions({ sens: S.sens }); reprocess(); };
+$('hp').onchange = e => { S.hp = Number(e.target.value); saveS(); if (eng) eng.setOptions({ hp: S.hp || (S.type === 'balance' ? 1000 : 400) }); reprocess(); };
 ['tolB', 'tolP', 'pitch', 'ppm'].forEach(id => { $(id).onchange = e => { S[id] = Number(e.target.value) || (id === 'pitch' ? null : 0); saveS(); analyzeNow(); refresh(); }; });
 $('cal').onclick = () => {
   const m = $('calMsg');
@@ -1426,7 +1505,7 @@ document.addEventListener('visibilitychange', async () => { if (!document.hidden
 loadSettingsUI(); setType(S.type);
 if (isLocal()) { micKey = 'micLocal'; $('mic').hidden = false; stKey = ['stLocal']; }
 else if (window.self !== window.top) { micKey = 'micClaude'; $('mic').hidden = false; stKey = ['stClaude']; }
-applyLang(); setView(S.view === 'zoom' ? 'zoom' : 'roll'); setTapeView(S.tapeView);
+applyLang(); setView(S.view === 'zoom' ? 'zoom' : 'roll'); setTapeView(S.tapeView); thrUI();
 window.__tg = { get eng() { return eng; }, get last() { return last; } };
 }
 </script>
